@@ -338,7 +338,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           }),
         ])
         queryClient.invalidateQueries({ queryKey: ["priorities"] })
-        queryClient.invalidateQueries({ queryKey: ["dailyTodos"] })
+        queryClient.invalidateQueries({ queryKey: ["daily-todos"] })
       } catch (err) {
         logger.error("Failed to execute day rollover:", err)
       }
@@ -351,8 +351,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       }
     }
 
-    // 1. Initial client-side sync and rollover
-    handleSync()
+    // 1. Initial client-side sync and rollover (run rollover once on mount)
+    useWorkspaceStore.getState().checkRollover()
     executeRollover()
 
     // 2. Event listeners for tab focus, visibility change, and page show
@@ -481,12 +481,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   >
                     {userConfig.theme === "dark" ? (
                       <>
-                        <Sun className="h-4 w-4 text-amber-500 shrink-0" />
+                        <Sun className="h-4 w-4 text-primary shrink-0" />
                         <span>Light Mode</span>
                       </>
                     ) : (
                       <>
-                        <Moon className="h-4 w-4 text-slate-700 shrink-0" />
+                        <Moon className="h-4 w-4 text-muted-foreground shrink-0" />
                         <span>Dark Mode</span>
                       </>
                     )}
@@ -748,7 +748,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           pomodoroIsRunning
             ? pomodoroPhase === "focus"
               ? "border-primary shadow-glow"
-              : "border-emerald-500 shadow-glow"
+              : "border-accent-foreground shadow-glow"
             : "border-border/60 hover:border-primary/40 hover:shadow-glow-active"
         }`}
         aria-label="Toggle Pomodoro Panel"
@@ -759,12 +759,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             pomodoroIsRunning
               ? pomodoroPhase === "focus"
                 ? "text-primary animate-pulse"
-                : "text-emerald-400 animate-pulse"
+                : "text-accent-foreground animate-pulse"
               : "text-muted-foreground"
           }`} />
           {pomodoroIsRunning && (
-            <span className={`absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border border-zinc-900 ${
-              pomodoroPhase === "focus" ? "bg-primary" : "bg-emerald-500"
+            <span className={`absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border border-card ${
+              pomodoroPhase === "focus" ? "bg-primary" : "bg-accent-foreground"
             }`} />
           )}
         </div>
