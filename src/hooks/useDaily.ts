@@ -113,11 +113,15 @@ export interface UpdateTimetableSubScheduleInput {
 
 // --- PRIORITIES ---
 
+async function parseErrorMessage(res: Response, fallback: string): Promise<string> {
+  const errorData = (await res.json().catch(() => ({}))) as { error?: string }
+  return errorData.error || fallback
+}
+
 async function fetchPriorities(date: string): Promise<Priority[]> {
   const res = await fetch(`/api/priorities?date=${date}`)
   if (!res.ok) {
-    const errorData = await res.json()
-    throw new Error(errorData.error || "Failed to fetch priorities")
+    throw new Error(await parseErrorMessage(res, "Failed to fetch priorities"))
   }
   return res.json()
 }
@@ -134,8 +138,7 @@ export function usePrioritiesQuery(date: string): UseQueryResult<Priority[], Err
 async function fetchPrioritiesRange(startDate: string, endDate: string): Promise<Priority[]> {
   const res = await fetch(`/api/priorities?startDate=${startDate}&endDate=${endDate}`)
   if (!res.ok) {
-    const errorData = await res.json()
-    throw new Error(errorData.error || "Failed to fetch priorities range")
+    throw new Error(await parseErrorMessage(res, "Failed to fetch priorities range"))
   }
   return res.json()
 }
@@ -155,8 +158,7 @@ async function createPriority(body: CreatePriorityInput): Promise<Priority> {
     body: JSON.stringify(body),
   })
   if (!res.ok) {
-    const errorData = await res.json()
-    throw new Error(errorData.error || "Failed to create priority")
+    throw new Error(await parseErrorMessage(res, "Failed to create priority"))
   }
   return res.json()
 }
@@ -418,8 +420,7 @@ async function updatePriority(body: UpdatePriorityInput): Promise<Priority> {
     body: JSON.stringify(body),
   })
   if (!res.ok) {
-    const errorData = await res.json()
-    throw new Error(errorData.error || "Failed to update priority")
+    throw new Error(await parseErrorMessage(res, "Failed to update priority"))
   }
   return res.json()
 }
@@ -449,8 +450,7 @@ async function updateTimetableBlock(body: UpdateTimetableBlockInput): Promise<Ti
     body: JSON.stringify(body),
   })
   if (!res.ok) {
-    const errorData = await res.json()
-    throw new Error(errorData.error || "Failed to update timetable block")
+    throw new Error(await parseErrorMessage(res, "Failed to update timetable block"))
   }
   return res.json()
 }
