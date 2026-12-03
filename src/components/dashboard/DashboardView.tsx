@@ -20,28 +20,26 @@ export function DashboardPageView(): React.JSX.Element {
       prioritiesLoading={dashboardData.prioritiesLoading}
       prioritiesError={dashboardData.prioritiesError}
       handleTogglePriority={dashboardData.handleTogglePriority}
-      isPendingTogglePriority={dashboardData.isPendingTogglePriority}
       pendingPriorityIds={dashboardData.pendingPriorityIds}
       todos={dashboardData.todos}
       todosLoading={dashboardData.todosLoading}
       todosError={dashboardData.todosError}
       handleToggleTodo={dashboardData.handleToggleTodo}
       handlePromoteTodoToPriority={dashboardData.handlePromoteTodoToPriority}
-      isPendingToggleTodo={dashboardData.isPendingToggleTodo}
       pendingTodoIds={dashboardData.pendingTodoIds}
+      promotingTodoIds={dashboardData.promotingTodoIds}
       habits={dashboardData.habits}
       habitsLoading={dashboardData.habitsLoading}
       habitsError={dashboardData.habitsError}
       handleToggleHabit={dashboardData.handleToggleHabit}
-      isPendingToggleHabit={dashboardData.isPendingToggleHabit}
       pendingHabitIds={dashboardData.pendingHabitIds}
+      timetableList={dashboardData.timetableList}
       activeDayBlocks={dashboardData.activeDayBlocks}
       timetableLoading={dashboardData.timetableLoading}
       timetableError={dashboardData.timetableError}
       picUrl={dashboardData.picUrl}
       logLoading={dashboardData.logLoading}
+      logError={dashboardData.logError}
     />
   )
 }
-
-export default DashboardPageView
