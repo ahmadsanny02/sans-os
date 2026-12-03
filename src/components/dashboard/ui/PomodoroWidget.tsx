@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo } from "react"
 import { usePomodoroStore, PomodoroPhase } from "@/store/pomodoroStore"
+import { useWorkspaceStore } from "@/store/workspaceStore"
 import { Badge } from "@/components/ui/Badge"
 import { TimetableBlock } from "@/hooks/useDaily"
 import { showError, showErrorToast } from "@/lib/sweetalert"
@@ -17,7 +18,7 @@ import {
 } from "lucide-react"
 
 interface PomodoroWidgetProps {
-  activeDayBlocks: TimetableBlock[]
+  timetableList: TimetableBlock[]
 }
 
 const PHASE_CONFIG: Record<
@@ -40,21 +41,22 @@ const PHASE_CONFIG: Record<
   },
   break: {
     label: "Short Break",
-    colorClass: "bg-emerald-500",
-    bgClass: "bg-emerald-500/5",
-    borderClass: "border-emerald-500/20",
-    textClass: "text-emerald-500 dark:text-emerald-400",
+    colorClass: "bg-accent-foreground",
+    bgClass: "bg-accent/30",
+    borderClass: "border-accent-foreground/20",
+    textClass: "text-accent-foreground",
   },
   "long-break": {
     label: "Long Break",
-    colorClass: "bg-amber-500",
-    bgClass: "bg-amber-500/5",
-    borderClass: "border-amber-500/20",
-    textClass: "text-amber-500 dark:text-amber-400",
+    colorClass: "bg-primary/80",
+    bgClass: "bg-accent/40",
+    borderClass: "border-primary/30",
+    textClass: "text-primary",
   },
 }
 
-export function PomodoroWidget({ activeDayBlocks }: PomodoroWidgetProps) {
+export function PomodoroWidget({ timetableList }: PomodoroWidgetProps): React.JSX.Element {
+  const realTodayDate = useWorkspaceStore((s) => s.realTodayDate)
   // Store values
   const isRunning = usePomodoroStore((s) => s.isRunning)
   const phase = usePomodoroStore((s) => s.phase)
@@ -113,21 +115,33 @@ export function PomodoroWidget({ activeDayBlocks }: PomodoroWidgetProps) {
 
   const activeSessionBlock = useMemo(() => {
     const currentMins = nowTime.getHours() * 60 + nowTime.getMinutes()
-    const todayBlocks = activeDayBlocks.filter((b) => b.isTodo)
-    return todayBlocks.find((b) => {
+    const todayDayOfWeek = nowTime.getDay()
+    const todayBlocks = timetableList.filter(
+      (b) =>
+        b.isTodo &&
+        (b.dayOfWeek === -1 ||
+          b.date === realTodayDate ||
+          (b.dayOfWeek === todayDayOfWeek && !b.date))
+    )
+    const sortedBlocks = [...todayBlocks].sort((a, b) => {
+      if (a.dayOfWeek !== -1 && b.dayOfWeek === -1) return -1
+      if (a.dayOfWeek === -1 && b.dayOfWeek !== -1) return 1
+      return 0
+    })
+    return sortedBlocks.find((b) => {
       const [sh, sm] = b.startTime.split(":").map(Number)
       const [eh, em] = b.endTime.split(":").map(Number)
       const startMins = sh * 60 + sm
       const endMins = eh * 60 + em
       return currentMins >= startMins && currentMins < endMins
     })
-  }, [activeDayBlocks, nowTime])
+  }, [timetableList, realTodayDate, nowTime])
 
-  const handleToggleTimer = () => {
+  const handleToggleTimer = (): void => {
     if (isRunning) {
       pauseTimer()
     } else {
-      const started = startTimer(activeDayBlocks)
+      const started = startTimer(timetableList)
       if (!started) {
         if (integrationMode === "auto") {
           showError(
@@ -142,7 +156,7 @@ export function PomodoroWidget({ activeDayBlocks }: PomodoroWidgetProps) {
   }
 
   return (
-    <div className={`bento-card p-5 space-y-4 transition-all duration-300 border ${meta.borderClass} ${meta.bgClass}`}>
+    <div className={`bento-card p-6 space-y-4 transition-all duration-300 border ${meta.borderClass} ${meta.bgClass}`}>
       {/* Active Session Banner */}
       <div className="rounded-xl border border-primary/25 bg-primary/10 p-3 flex items-center justify-between gap-3 shadow-sm">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -184,9 +198,11 @@ export function PomodoroWidget({ activeDayBlocks }: PomodoroWidgetProps) {
             {integrationMode === "auto" ? "Auto Sync" : "Manual"}
           </Badge>
           <button
+            type="button"
             onClick={openModal}
-            className="p-1 hover:bg-secondary rounded-lg text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+            className="p-1.5 hover:bg-secondary rounded-xl text-muted-foreground hover:text-foreground transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             title="Configure Pomodoro Session"
+            aria-label="Configure Pomodoro Session"
           >
             <Settings className="h-4 w-4" />
           </button>
@@ -207,18 +223,22 @@ export function PomodoroWidget({ activeDayBlocks }: PomodoroWidgetProps) {
         {/* 3. Controls Stack */}
         <div className="flex items-center gap-1.5 select-none">
           <button
+            type="button"
             onClick={handleToggleTimer}
-            className="h-10 w-10 flex items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md transition-all hover:scale-[1.04] active:scale-95 hover:bg-primary/95 cursor-pointer"
+            className="h-10 w-10 flex items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md transition-all hover:scale-[1.04] active:scale-95 hover:bg-primary/95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             title={isRunning ? "Pause Session" : "Start Session"}
+            aria-label={isRunning ? "Pause Session" : "Start Session"}
           >
             {isRunning ? <Pause className="h-4 w-4 fill-primary-foreground text-primary-foreground" /> : <Play className="h-4 w-4 fill-primary-foreground text-primary-foreground ml-0.5" />}
           </button>
 
           {phase !== "idle" && (
             <button
+              type="button"
               onClick={stopTimer}
-              className="h-10 w-10 flex items-center justify-center rounded-xl border border-border bg-card/60 text-muted-foreground hover:text-foreground hover:bg-secondary/40 transition-all hover:scale-[1.02] active:scale-95 cursor-pointer"
+              className="h-10 w-10 flex items-center justify-center rounded-xl border border-border bg-card/60 text-muted-foreground hover:text-foreground hover:bg-secondary/40 transition-all hover:scale-[1.02] active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               title="Stop Session"
+              aria-label="Stop Session"
             >
               <Square className="h-4 w-4 fill-muted-foreground" />
             </button>
@@ -240,7 +260,7 @@ export function PomodoroWidget({ activeDayBlocks }: PomodoroWidgetProps) {
               <Target className="h-3 w-3 shrink-0" /> Session {currentSessionDisplay}/{totalSessionsNeeded}
             </span>
             <span className="flex items-center gap-1">
-              <Flame className="h-3 w-3 shrink-0 text-amber-500" /> Completed: {sessionCount}
+              <Flame className="h-3 w-3 shrink-0 text-primary" /> Completed: {sessionCount}
             </span>
           </div>
         </div>
@@ -254,8 +274,9 @@ export function PomodoroWidget({ activeDayBlocks }: PomodoroWidgetProps) {
             : "Standalone focus timer"}
         </span>
         <button
+          type="button"
           onClick={openModal}
-          className="flex items-center gap-1 text-primary hover:underline hover:text-primary/90 cursor-pointer shrink-0 transition-colors"
+          className="flex items-center gap-1 text-primary hover:underline hover:text-primary/90 cursor-pointer shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-lg"
         >
           Expand Controller <ExternalLink className="h-3 w-3" />
         </button>
