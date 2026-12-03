@@ -117,7 +117,12 @@ export interface UseCategoriesReturn {
   resetToDefault: () => void
 }
 
-export function useCategories(): UseCategoriesReturn {
+export interface UseCategoriesOptions {
+  includeSubCategories?: boolean
+}
+
+export function useCategories(options: UseCategoriesOptions = {}): UseCategoriesReturn {
+  const { includeSubCategories = true } = options
   const queryClient = useQueryClient()
 
   // Categories Queries & Mutations
@@ -129,6 +134,7 @@ export function useCategories(): UseCategoriesReturn {
   const { data: subCategories = [], isLoading: isLoadingSubs } = useQuery<SubCategoryItem[]>({
     queryKey: ["subCategories"],
     queryFn: fetchSubCategories,
+    enabled: includeSubCategories,
   })
 
   const createMutation = useMutation<CategoryItem, Error, Omit<CategoryItem, "id" | "isSystemDefault">>({
@@ -277,7 +283,7 @@ export function useCategories(): UseCategoriesReturn {
   return {
     categories,
     subCategories,
-    isLoaded: !isLoadingCategories && !isLoadingSubs,
+    isLoaded: !isLoadingCategories && (!includeSubCategories || !isLoadingSubs),
     addCategory,
     updateCategory,
     deleteCategory,
