@@ -79,6 +79,7 @@ module.exports = {
       },
       fontFamily: {
         sans: ["var(--font-poppins)", ...fontFamily.sans],
+        mono: ["var(--font-geist-mono)", ...fontFamily.mono],
       },
       boxShadow: {
         glass: "0 8px 30px 0 rgba(0, 0, 0, 0.04), 0 1px 3px 0 rgba(0, 0, 0, 0.02)",
