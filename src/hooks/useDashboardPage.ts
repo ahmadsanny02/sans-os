@@ -58,6 +58,7 @@ export function useDashboardPage() {
   const {
     data: log,
     isLoading: logLoading,
+    isError: logError,
   } = useDailyLogQuery(activeDate)
 
   // 2. Habits data
@@ -67,17 +68,24 @@ export function useDashboardPage() {
     isError: habitsError,
   } = useHabitsQuery(activeDate, activeDate)
 
-  const todayHabits = (habitsData?.habits || []).map((habit) => {
-    const isCompleted = (habitsData?.logs || []).some(
-      (log) => log.habitId === habit.id && log.date === activeDate && log.status?.toLowerCase() === "completed"
-    )
-    return {
-      id: habit.id,
-      name: habit.name,
-      completed: isCompleted,
-      isHabit: true as const,
-    }
-  })
+  const todayHabits = useMemo(() => {
+    const habits = habitsData?.habits || []
+    const logs = habitsData?.logs || []
+    return habits.map((habit) => {
+      const isCompleted = logs.some(
+        (item) =>
+          item.habitId === habit.id &&
+          item.date === activeDate &&
+          item.status?.toLowerCase() === "completed"
+      )
+      return {
+        id: habit.id,
+        name: habit.name,
+        completed: isCompleted,
+        isHabit: true as const,
+      }
+    })
+  }, [habitsData, activeDate])
 
   // 3. Mutations
   const togglePriorityMutation = useTogglePriorityMutation(activeDate)
@@ -85,18 +93,20 @@ export function useDashboardPage() {
   const deleteTodoMutation = useDeleteDailyTodoMutation(activeDate)
   const toggleTodoMutation = useToggleDailyTodoMutation(activeDate)
   const toggleHabitMutation = useToggleLogMutation()
+  const [promotingTodoIds, setPromotingTodoIds] = useState<string[]>([])
 
-  // 3. Greeting determination (updates in real-time)
-  const [greeting, setGreeting] = useState("Welcome")
+  // 4. Shared minute clock for greeting and timetable filtering
+  const [now, setNow] = useState<Date>(() => new Date())
 
   useEffect(() => {
-    const updateGreeting = () => setGreeting(getGreeting(new Date().getHours()))
-    updateGreeting()
-    const timer = setInterval(updateGreeting, 60000) // check greeting every minute
+    const timer = setInterval(() => setNow(new Date()), 60000)
     return () => clearInterval(timer)
   }, [])
 
-  // 4. Formatted date string
+  const greeting = getGreeting(now.getHours())
+  const currentTimeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`
+
+  // 5. Formatted date string
   const activeDateStr = useMemo(() => {
     if (!activeDate) return ""
     return parseISO(activeDate).toLocaleDateString("en-US", {
@@ -107,39 +117,28 @@ export function useDashboardPage() {
     })
   }, [activeDate])
 
-  // 5. Timetable derived state (real-time updates)
+  // 6. Timetable derived state (real-time updates)
   const realTodayStr = useWorkspaceStore((state) => state.realTodayDate)
-  
-  const [currentTimeStr, setCurrentTimeStr] = useState(() => {
-    const d = new Date()
-    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
-  })
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const d = new Date()
-      setCurrentTimeStr(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`)
-    }, 60000) // update clock every 60 seconds
-    return () => clearInterval(timer)
-  }, [])
-
   const isTodayDate = activeDate === realTodayStr
 
-  const activeDayBlocks = timetableList
-    .filter((block) => {
-      const activeDayOfWeek = parseISO(activeDate).getDay()
-      const isForDay =
-        block.dayOfWeek === -1 ||
-        block.date === activeDate ||
-        (block.dayOfWeek === activeDayOfWeek && !block.date)
-      if (!isForDay) return false
+  const activeDayBlocks = useMemo(() => {
+    if (!activeDate) return []
+    const activeDayOfWeek = parseISO(activeDate).getDay()
+    return timetableList
+      .filter((block) => {
+        const isForDay =
+          block.dayOfWeek === -1 ||
+          block.date === activeDate ||
+          (block.dayOfWeek === activeDayOfWeek && !block.date)
+        if (!isForDay) return false
 
-      if (isTodayDate) {
-        return block.endTime >= currentTimeStr
-      }
-      return true
-    })
-    .sort((a, b) => a.startTime.localeCompare(b.startTime))
+        if (isTodayDate) {
+          return block.endTime >= currentTimeStr
+        }
+        return true
+      })
+      .sort((a, b) => a.startTime.localeCompare(b.startTime))
+  }, [timetableList, activeDate, isTodayDate, currentTimeStr])
 
   const pendingPriorityIds = usePendingPriorityIds()
   const pendingTodoIds = usePendingDailyTodoIds()
@@ -162,11 +161,14 @@ export function useDashboardPage() {
   }
 
   const handlePromoteTodoToPriority = async (todo: DailyTodo): Promise<void> => {
+    if (promotingTodoIds.includes(todo.id)) return
+
     if (priorities.length >= 5) {
       await showError("Priority Limit Reached", "Only 5 top priorities are allowed per day. Please complete or delete an existing priority first.")
       return
     }
 
+    setPromotingTodoIds((prev) => [...prev, todo.id])
     try {
       await createPriorityMutation.mutateAsync({
         date: activeDate,
@@ -181,6 +183,8 @@ export function useDashboardPage() {
       logger.error(err)
       const errorMsg = err instanceof Error ? err.message : "Failed to move task to priorities."
       await showError("Error", errorMsg)
+    } finally {
+      setPromotingTodoIds((prev) => prev.filter((id) => id !== todo.id))
     }
   }
 
@@ -193,7 +197,6 @@ export function useDashboardPage() {
     prioritiesLoading,
     prioritiesError,
     handleTogglePriority,
-    isPendingTogglePriority: togglePriorityMutation.isPending,
     pendingPriorityIds,
     // Checklist/Todos
     todos,
@@ -201,22 +204,23 @@ export function useDashboardPage() {
     todosError,
     handleToggleTodo,
     handlePromoteTodoToPriority,
-    isPendingToggleTodo: toggleTodoMutation.isPending,
     pendingTodoIds,
+    promotingTodoIds,
     // Habits
     habits: todayHabits,
     habitsLoading,
     habitsError,
     handleToggleHabit,
-    isPendingToggleHabit: toggleHabitMutation.isPending,
     pendingHabitIds,
     // Timetable
+    timetableList,
     activeDayBlocks,
     timetableLoading,
     timetableError,
     // Pic of the day
     picUrl: log?.picUrl,
     logLoading,
+    logError,
   }
 }
 
