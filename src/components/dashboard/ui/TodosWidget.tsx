@@ -14,32 +14,35 @@ interface HabitItem {
 interface TodosWidgetProps {
   todos: DailyTodo[];
   isLoading: boolean;
-  isError: boolean;
+  todosError?: boolean;
+  habitsError?: boolean;
   handleToggle: (id: string, completed: boolean) => void;
   handlePromoteTodoToPriority?: (todo: DailyTodo) => Promise<void>;
-  isPendingToggle: boolean;
   pendingTodoIds?: string[];
+  promotingTodoIds?: string[];
   habits?: HabitItem[];
   handleToggleHabit?: (id: string) => void;
-  isPendingToggleHabit?: boolean;
   pendingHabitIds?: string[];
 }
 
 export function TodosWidget({
   todos,
   isLoading,
-  isError,
+  todosError = false,
+  habitsError = false,
   handleToggle,
   handlePromoteTodoToPriority,
   pendingTodoIds = [],
+  promotingTodoIds = [],
   habits = [],
   handleToggleHabit,
   pendingHabitIds = [],
-}: TodosWidgetProps) {
+}: TodosWidgetProps): React.JSX.Element {
   const completedCount =
     todos.filter((t) => t.completed).length +
     habits.filter((h) => h.completed).length;
   const totalCount = todos.length + habits.length;
+  const bothError = todosError && habitsError;
 
   const sortedHabits = [...habits].sort((a, b) => {
     if (a.completed === b.completed) return 0;
@@ -73,18 +76,22 @@ export function TodosWidget({
             <div className="w-full h-12 bg-muted/20 animate-pulse rounded-xl" />
             <div className="w-full h-12 bg-muted/20 animate-pulse rounded-xl" />
           </div>
-        ) : isError ? (
+        ) : bothError ? (
           <div className="py-8 text-xs font-semibold text-center border rounded-xl border-destructive/20 bg-destructive/5 text-destructive">
             Error loading checklist.
           </div>
-        ) : totalCount === 0 ? (
+        ) : totalCount === 0 && !todosError && !habitsError ? (
           <div className="py-8 text-xs text-center border border-dashed rounded-xl border-border/60 text-muted-foreground">
             No checklist items set for today.
           </div>
         ) : (
           <div className="space-y-3">
             {/* Habits Section */}
-            {habits.length > 0 && (
+            {habitsError ? (
+              <div className="py-4 text-xs font-semibold text-center border rounded-xl border-destructive/20 bg-destructive/5 text-destructive">
+                Error loading habits.
+              </div>
+            ) : habits.length > 0 && (
               <div className="space-y-2">
                 <p className="text-xs font-bold tracking-wider text-muted-foreground/70 uppercase px-0.5">
                   Habits
@@ -117,12 +124,12 @@ export function TodosWidget({
                             handleToggleHabit?.(habit.id);
                           }
                         }}
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-xl border transition-all ${
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-xl border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                           habit.completed
                             ? "bg-primary border-primary text-primary-foreground shadow-glow"
                             : "border-border hover:border-primary/50 bg-card"
                         } ${isHabitPending ? "cursor-wait opacity-80" : "cursor-pointer"}`}
-                        aria-label="Toggle habit status"
+                        aria-label={`Toggle ${habit.name}`}
                       >
                         {isHabitPending ? (
                           <Loader2
@@ -152,7 +159,11 @@ export function TodosWidget({
             )}
 
             {/* Tasks Section */}
-            {todos.length > 0 && (
+            {todosError ? (
+              <div className="py-4 text-xs font-semibold text-center border rounded-xl border-destructive/20 bg-destructive/5 text-destructive">
+                Error loading daily tasks.
+              </div>
+            ) : todos.length > 0 && (
               <div className="space-y-2">
                 {habits.length > 0 && (
                   <p className="text-xs font-bold tracking-wider text-muted-foreground/70 uppercase px-0.5">
@@ -161,6 +172,7 @@ export function TodosWidget({
                 )}
                 {sortedTodos.map((todo) => {
                   const isTodoPending = pendingTodoIds.includes(todo.id);
+                  const isPromoting = promotingTodoIds.includes(todo.id);
 
                   return (
                     <div
@@ -187,12 +199,12 @@ export function TodosWidget({
                             handleToggle(todo.id, todo.completed);
                           }
                         }}
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-xl border transition-all mt-0.5 ${
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-xl border transition-all mt-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                           todo.completed
                             ? "bg-primary border-primary text-primary-foreground shadow-glow"
                             : "border-border hover:border-primary/50 bg-card"
                         } ${isTodoPending ? "cursor-wait opacity-80" : "cursor-pointer"}`}
-                        aria-label="Toggle todo status"
+                        aria-label={`Toggle ${todo.text}`}
                       >
                         {isTodoPending ? (
                           <Loader2
@@ -218,7 +230,7 @@ export function TodosWidget({
                       {todo.rolloverCount > 0 && (
                         <div className="flex items-center gap-1">
                           <span
-                            className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-500 px-1.5 py-0.5 text-micro font-semibold tracking-wide shrink-0"
+                            className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 text-primary px-1.5 py-0.5 text-micro font-semibold tracking-wide shrink-0"
                             title={`Rolled over ${todo.rolloverCount} time${todo.rolloverCount > 1 ? "s" : ""}`}
                           >
                             <RotateCcw className="w-2 h-2 shrink-0" />
@@ -235,15 +247,22 @@ export function TodosWidget({
                     {handlePromoteTodoToPriority && (
                       <button
                         type="button"
+                        disabled={isPromoting || isTodoPending}
                         onClick={(e) => {
                           e.stopPropagation();
-                          handlePromoteTodoToPriority(todo);
+                          if (!isPromoting) {
+                            handlePromoteTodoToPriority(todo);
+                          }
                         }}
-                        className="p-1 transition-colors rounded-xl text-muted-foreground hover:text-amber-500 hover:bg-amber-500/10 shrink-0"
+                        className="flex h-8 w-8 items-center justify-center transition-colors rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10 shrink-0 disabled:opacity-50 disabled:cursor-wait focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                         title="Move to Top 5 Priorities"
                         aria-label={`Move ${todo.text} to Top 5 Priorities`}
                       >
-                        <Flame className="h-3.5 w-3.5" />
+                        {isPromoting ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                        ) : (
+                          <Flame className="h-4 w-4" />
+                        )}
                       </button>
                     )}
                   </div>
