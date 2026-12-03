@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { apiError } from "@/lib/apiError"
 import { db } from "@/lib/db"
 import { priorities } from "@/types/schema"
-import { eq, and, lt, asc } from "drizzle-orm"
+import { eq, and, lt, asc, sql } from "drizzle-orm"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/
@@ -39,6 +39,9 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
 
     const rolledOverCount = await db.transaction(async (tx) => {
+      // Serializes concurrent rollover requests for this user and date so the daily limit holds
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${user.id + today!}))`)
+
       // Auto-rollover: Find incomplete priorities from before today
       const oldIncomplete = await tx
         .select()
