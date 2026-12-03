@@ -66,13 +66,17 @@ export interface DailyTodosCacheContext {
   previousQueriesData: { queryKey: readonly unknown[]; data: unknown }[]
 }
 
+async function parseErrorMessage(res: Response, fallback: string): Promise<string> {
+  const errorData = (await res.json().catch(() => ({}))) as { error?: string }
+  return errorData.error || fallback
+}
+
 // Fetch Daily Todos
 async function fetchDailyTodos(date: string): Promise<DailyTodo[]> {
   const today = useWorkspaceStore.getState().realTodayDate
   const res = await fetch(`/api/daily-todos?date=${date}&today=${today}`)
   if (!res.ok) {
-    const errorData = await res.json()
-    throw new Error(errorData.error || "Failed to fetch daily todos")
+    throw new Error(await parseErrorMessage(res, "Failed to fetch daily todos"))
   }
   return res.json()
 }
@@ -94,8 +98,7 @@ async function createDailyTodo(body: CreateDailyTodoInput): Promise<DailyTodo> {
     body: JSON.stringify(body),
   })
   if (!res.ok) {
-    const errorData = await res.json()
-    throw new Error(errorData.error || "Failed to create daily todo")
+    throw new Error(await parseErrorMessage(res, "Failed to create daily todo"))
   }
   return res.json()
 }
@@ -133,8 +136,7 @@ async function toggleDailyTodo(body: ToggleDailyTodoInput): Promise<DailyTodo> {
     body: JSON.stringify(body),
   })
   if (!res.ok) {
-    const errorData = await res.json()
-    throw new Error(errorData.error || "Failed to toggle todo")
+    throw new Error(await parseErrorMessage(res, "Failed to toggle todo"))
   }
   return res.json()
 }
@@ -210,8 +212,7 @@ async function deleteDailyTodo(id: string): Promise<{ success: boolean }> {
     method: "DELETE",
   })
   if (!res.ok) {
-    const errorData = await res.json()
-    throw new Error(errorData.error || "Failed to delete todo")
+    throw new Error(await parseErrorMessage(res, "Failed to delete todo"))
   }
   return res.json()
 }
@@ -268,8 +269,7 @@ export function useDeleteDailyTodoMutation(date: string): UseMutationResult<
 async function fetchDailyLog(date: string): Promise<DailyLog | null> {
   const res = await fetch(`/api/daily-logs?date=${date}`)
   if (!res.ok) {
-    const errorData = await res.json()
-    throw new Error(errorData.error || "Failed to fetch daily log")
+    throw new Error(await parseErrorMessage(res, "Failed to fetch daily log"))
   }
   return res.json()
 }
@@ -290,8 +290,7 @@ async function saveDailyLog(body: SaveDailyLogInput): Promise<DailyLog> {
     body: JSON.stringify(body),
   })
   if (!res.ok) {
-    const errorData = await res.json()
-    throw new Error(errorData.error || "Failed to save daily log")
+    throw new Error(await parseErrorMessage(res, "Failed to save daily log"))
   }
   return res.json()
 }
@@ -320,8 +319,7 @@ async function updateDailyTodo(body: UpdateDailyTodoInput): Promise<DailyTodo> {
     body: JSON.stringify(body),
   })
   if (!res.ok) {
-    const errorData = await res.json()
-    throw new Error(errorData.error || "Failed to update daily todo")
+    throw new Error(await parseErrorMessage(res, "Failed to update daily todo"))
   }
   return res.json()
 }
