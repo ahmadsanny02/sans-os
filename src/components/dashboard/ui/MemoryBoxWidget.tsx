@@ -4,17 +4,19 @@ import React, { useState, useMemo } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { Image as ImageIcon, ChevronLeft, ChevronRight } from "lucide-react"
-import { parsePicUrls } from "@/lib/utils"
+import { parsePicUrls, isHttpUrl, isOptimizableImage } from "@/lib/utils"
 
 interface MemoryBoxWidgetProps {
   picUrl: string | null | undefined
   isLoading: boolean
+  isError?: boolean
 }
 
 export function MemoryBoxWidget({
   picUrl,
   isLoading,
-}: MemoryBoxWidgetProps) {
+  isError = false,
+}: MemoryBoxWidgetProps): React.JSX.Element {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [brokenUrls, setBrokenUrls] = useState<Record<string, boolean>>({})
 
@@ -37,6 +39,7 @@ export function MemoryBoxWidget({
 
   const currentImage = images[activeIndex]
   const isCurrentBroken = Boolean(currentImage && brokenUrls[currentImage])
+  const isCurrentValid = Boolean(currentImage && isHttpUrl(currentImage) && !isCurrentBroken)
 
   return (
     <div className="bento-card p-6 space-y-4">
@@ -55,13 +58,18 @@ export function MemoryBoxWidget({
       <div className="relative rounded-xl border border-border/40 bg-secondary/25 overflow-hidden h-48 flex items-center justify-center shadow-inner p-1 group">
         {isLoading ? (
           <div className="w-full h-full bg-muted/20 animate-pulse rounded-lg" />
-        ) : images.length > 0 && currentImage && !isCurrentBroken ? (
+        ) : isError ? (
+          <div className="w-full rounded-xl border border-destructive/20 bg-destructive/5 py-8 text-center text-xs text-destructive font-semibold">
+            Error loading daily memory.
+          </div>
+        ) : images.length > 0 && currentImage && isCurrentValid ? (
           <div className="relative w-full h-full rounded-lg overflow-hidden">
             <Image
               key={currentImage}
               src={currentImage}
               alt="Memory of the Day"
               fill
+              unoptimized={!isOptimizableImage(currentImage)}
               sizes="(max-width: 768px) 100vw, 300px"
               className="object-cover rounded-lg animate-in fade-in duration-200"
               onError={() => {
@@ -77,7 +85,7 @@ export function MemoryBoxWidget({
                 <button
                   type="button"
                   onClick={handlePrev}
-                  className="absolute left-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg bg-card/80 text-foreground hover:bg-card border border-border/60 shadow-md backdrop-blur-md transition-all opacity-80 group-hover:opacity-100"
+                  className="absolute left-2 top-1/2 -translate-y-1/2 p-1.5 rounded-xl bg-card/80 text-foreground hover:bg-card border border-border/60 shadow-md backdrop-blur-md transition-all opacity-80 group-hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                   title="Previous Photo"
                   aria-label="Previous Photo"
                 >
@@ -86,7 +94,7 @@ export function MemoryBoxWidget({
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg bg-card/80 text-foreground hover:bg-card border border-border/60 shadow-md backdrop-blur-md transition-all opacity-80 group-hover:opacity-100"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-xl bg-card/80 text-foreground hover:bg-card border border-border/60 shadow-md backdrop-blur-md transition-all opacity-80 group-hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                   title="Next Photo"
                   aria-label="Next Photo"
                 >
@@ -105,7 +113,7 @@ export function MemoryBoxWidget({
                         setCurrentIndex(idx)
                       }}
                       className={`h-1.5 rounded-full transition-all ${
-                        activeIndex === idx ? "w-4 bg-primary" : "w-1.5 bg-white/50 hover:bg-white/80"
+                        activeIndex === idx ? "w-4 bg-primary" : "w-1.5 bg-background/60 hover:bg-background/90"
                       }`}
                       aria-label={`Go to slide ${idx + 1}`}
                     />
