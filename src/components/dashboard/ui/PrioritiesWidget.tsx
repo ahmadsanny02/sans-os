@@ -9,7 +9,6 @@ interface PrioritiesWidgetProps {
   isLoading: boolean
   isError: boolean
   handleToggle: (id: string, completed: boolean) => void
-  isPendingToggle: boolean
   pendingPriorityIds?: string[]
 }
 
@@ -19,7 +18,7 @@ export function PrioritiesWidget({
   isError,
   handleToggle,
   pendingPriorityIds = [],
-}: PrioritiesWidgetProps) {
+}: PrioritiesWidgetProps): React.JSX.Element {
   const sortedPriorities = [...priorities].sort((a, b) => {
     if (a.completed === b.completed) {
       return a.orderIndex - b.orderIndex
@@ -87,12 +86,12 @@ export function PrioritiesWidget({
                         handleToggle(priority.id, priority.completed)
                       }
                     }}
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-xl border transition-all ${
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-xl border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                       priority.completed
                         ? "bg-primary border-primary text-primary-foreground shadow-glow"
                         : "border-border hover:border-primary/50 bg-card"
                     } ${isPriorityPending ? "cursor-wait opacity-80" : "cursor-pointer"}`}
-                    aria-label="Toggle completed"
+                    aria-label={`Toggle ${priority.text}`}
                   >
                     {isPriorityPending ? (
                       <Loader2
