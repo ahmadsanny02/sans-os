@@ -6,6 +6,8 @@ import { eq, and, gte, lte, asc, sql, inArray } from "drizzle-orm"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { isValidUUIDArray } from "@/lib/utils"
 
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/
+
 export async function GET(request: Request): Promise<NextResponse> {
   try {
     const supabase = await createServerSupabaseClient()
@@ -30,6 +32,13 @@ export async function GET(request: Request): Promise<NextResponse> {
 
     if (!startDate || !endDate) {
       return NextResponse.json({ habits: userHabits, logs: [] })
+    }
+
+    if (!DATE_REGEX.test(startDate) || !DATE_REGEX.test(endDate)) {
+      return NextResponse.json(
+        { error: "Format parameter startDate dan endDate harus YYYY-MM-DD" },
+        { status: 400 }
+      )
     }
 
     // Fetch logs within date boundaries
