@@ -28,7 +28,6 @@ interface DashboardViewProps {
   prioritiesLoading: boolean
   prioritiesError: boolean
   handleTogglePriority: (id: string, completed: boolean) => void
-  isPendingTogglePriority: boolean
   pendingPriorityIds?: string[]
   // Checklist/Todos
   todos: DailyTodo[]
@@ -36,22 +35,23 @@ interface DashboardViewProps {
   todosError: boolean
   handleToggleTodo: (id: string, completed: boolean) => void
   handlePromoteTodoToPriority?: (todo: DailyTodo) => Promise<void>
-  isPendingToggleTodo: boolean
   pendingTodoIds?: string[]
+  promotingTodoIds?: string[]
   // Habits
   habits: { id: string; name: string; completed: boolean; isHabit: true }[]
   habitsLoading: boolean
   habitsError: boolean
   handleToggleHabit: (id: string) => void
-  isPendingToggleHabit: boolean
   pendingHabitIds?: string[]
   // Timetable
+  timetableList: TimetableBlock[]
   activeDayBlocks: TimetableBlock[]
   timetableLoading: boolean
   timetableError: boolean
   // Pic of the day
   picUrl: string | null | undefined
   logLoading: boolean
+  logError: boolean
 }
 
 export function DashboardView({
@@ -61,27 +61,27 @@ export function DashboardView({
   prioritiesLoading,
   prioritiesError,
   handleTogglePriority,
-  isPendingTogglePriority,
   pendingPriorityIds = [],
   todos,
   todosLoading,
   todosError,
   handleToggleTodo,
   handlePromoteTodoToPriority,
-  isPendingToggleTodo,
   pendingTodoIds = [],
+  promotingTodoIds = [],
   habits,
   habitsLoading,
   habitsError,
   handleToggleHabit,
-  isPendingToggleHabit,
   pendingHabitIds = [],
+  timetableList,
   activeDayBlocks,
   timetableLoading,
   timetableError,
   picUrl,
   logLoading,
-}: DashboardViewProps) {
+  logError,
+}: DashboardViewProps): React.JSX.Element {
   return (
     <div className="mx-auto max-w-7xl gap-6 flex flex-col py-4">
       {/* Header welcome banner */}
@@ -91,7 +91,10 @@ export function DashboardView({
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
             <TrendingUp className="h-3.5 w-3.5" /> Workspace Active
           </span>
-          <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl text-foreground">
+          <h1
+            className="text-3xl font-extrabold tracking-tight md:text-4xl text-foreground"
+            suppressHydrationWarning
+          >
             {greeting}, Ahmad Sani Jabarulloh
           </h1>
           <p className="text-sm text-muted-foreground md:text-base" suppressHydrationWarning>
@@ -140,7 +143,7 @@ export function DashboardView({
         />
       </div>
 
-      <PomodoroWidget activeDayBlocks={activeDayBlocks} />
+      <PomodoroWidget timetableList={timetableList} />
 
       {/* Widgets Workspace */}
       <div className="grid gap-6 lg:grid-cols-12">
@@ -151,26 +154,26 @@ export function DashboardView({
             isLoading={prioritiesLoading}
             isError={prioritiesError}
             handleToggle={handleTogglePriority}
-            isPendingToggle={isPendingTogglePriority}
             pendingPriorityIds={pendingPriorityIds}
           />
           <TodosWidget
             todos={todos}
             isLoading={todosLoading || habitsLoading}
-            isError={todosError || habitsError}
+            todosError={todosError}
+            habitsError={habitsError}
             handleToggle={handleToggleTodo}
             handlePromoteTodoToPriority={handlePromoteTodoToPriority}
-            isPendingToggle={isPendingToggleTodo}
             pendingTodoIds={pendingTodoIds}
+            promotingTodoIds={promotingTodoIds}
             habits={habits}
             handleToggleHabit={handleToggleHabit}
-            isPendingToggleHabit={isPendingToggleHabit}
             pendingHabitIds={pendingHabitIds}
           />
 
           <MemoryBoxWidget
             picUrl={picUrl}
             isLoading={logLoading}
+            isError={logError}
           />
         </div>
 
