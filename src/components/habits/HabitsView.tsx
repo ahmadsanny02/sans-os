@@ -26,12 +26,12 @@ export function HabitsView(): React.JSX.Element {
     handleAddHabit,
     handleDeleteHabit,
     handleToggleLog,
-    isPendingToggle,
-    toggleLogVariables,
+    pendingHabitLogKeys,
     isPendingCreate,
 
     // Recaps Data
     isStatsLoading,
+    isStatsError,
     totalHabits,
     completedLogsCount,
     successRate,
@@ -82,6 +82,7 @@ export function HabitsView(): React.JSX.Element {
       {/* Recaps and Statistics Widgets */}
       <HabitRecaps
         isStatsLoading={isStatsLoading}
+        isStatsError={isStatsError}
         totalHabits={totalHabits}
         completedLogsCount={completedLogsCount}
         successRate={successRate}
@@ -107,8 +108,7 @@ export function HabitsView(): React.JSX.Element {
         handleAddHabit={handleAddHabit}
         handleDeleteHabit={handleDeleteHabit}
         handleToggleLog={handleToggleLog}
-        isPendingToggle={isPendingToggle}
-        toggleLogVariables={toggleLogVariables}
+        pendingHabitLogKeys={pendingHabitLogKeys}
         isPendingCreate={isPendingCreate}
         handleReorderHabits={handleReorderHabits}
         isPendingReorder={isPendingReorder}
@@ -119,5 +119,3 @@ export function HabitsView(): React.JSX.Element {
     </div>
   )
 }
-
-export default HabitsView
