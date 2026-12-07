@@ -69,11 +69,16 @@ export interface HabitsCacheContext {
   previousQueriesData: { queryKey: readonly unknown[]; data: unknown }[]
 }
 
+async function parseErrorMessage(res: Response, fallback: string): Promise<string> {
+  const errorData = (await res.json().catch(() => ({}))) as { error?: string }
+  return errorData.error || fallback
+}
+
 // 1. Fetch habits and logs for date range
 async function fetchHabits(startDate: string, endDate: string): Promise<HabitsResponse> {
   const res = await fetch(`/api/habits?startDate=${startDate}&endDate=${endDate}`)
   if (!res.ok) {
-    throw new Error("Failed to fetch habits")
+    throw new Error(await parseErrorMessage(res, "Failed to fetch habits"))
   }
   return res.json()
 }
@@ -93,7 +98,7 @@ export function useHabitsQuery(
 async function fetchHabitStats(month: string): Promise<HabitStatsResponse> {
   const res = await fetch(`/api/habits/stats?month=${month}`)
   if (!res.ok) {
-    throw new Error("Failed to fetch habit stats")
+    throw new Error(await parseErrorMessage(res, "Failed to fetch habit stats"))
   }
   return res.json()
 }
@@ -114,7 +119,7 @@ async function createHabit(body: CreateHabitInput): Promise<Habit> {
     body: JSON.stringify(body),
   })
   if (!res.ok) {
-    throw new Error("Failed to create habit")
+    throw new Error(await parseErrorMessage(res, "Failed to create habit"))
   }
   return res.json()
 }
@@ -154,7 +159,7 @@ async function toggleHabitLog(body: ToggleHabitLogInput): Promise<ToggleHabitLog
     body: JSON.stringify(body),
   })
   if (!res.ok) {
-    throw new Error("Failed to toggle habit log")
+    throw new Error(await parseErrorMessage(res, "Failed to toggle habit log"))
   }
   return res.json()
 }
@@ -245,13 +250,24 @@ export function usePendingHabitIds(): string[] {
   return pending.filter((id): id is string => typeof id === "string")
 }
 
+export function usePendingHabitLogKeys(): string[] {
+  const pending = useMutationState({
+    filters: { mutationKey: ["toggle-habit-log"], status: "pending" },
+    select: (mutation) => {
+      const vars = mutation.state.variables as { habitId?: string; date?: string } | undefined
+      return vars?.habitId && vars?.date ? `${vars.habitId}:${vars.date}` : undefined
+    },
+  })
+  return pending.filter((key): key is string => typeof key === "string")
+}
+
 // 5. Delete habit mutation
 async function deleteHabit(id: string): Promise<{ success: boolean }> {
   const res = await fetch(`/api/habits?id=${id}`, {
     method: "DELETE",
   })
   if (!res.ok) {
-    throw new Error("Failed to delete habit")
+    throw new Error(await parseErrorMessage(res, "Failed to delete habit"))
   }
   return res.json()
 }
@@ -318,8 +334,7 @@ async function reorderHabits(orderedIds: string[]): Promise<{ success: boolean }
     body: JSON.stringify({ orderedIds }),
   })
   if (!res.ok) {
-    const errorData = await res.json()
-    throw new Error(errorData.error || "Failed to reorder habits")
+    throw new Error(await parseErrorMessage(res, "Failed to reorder habits"))
   }
   return res.json()
 }
@@ -392,7 +407,7 @@ async function updateHabit(body: UpdateHabitInput): Promise<Habit> {
     body: JSON.stringify(body),
   })
   if (!res.ok) {
-    throw new Error("Failed to update habit")
+    throw new Error(await parseErrorMessage(res, "Failed to update habit"))
   }
   return res.json()
 }
