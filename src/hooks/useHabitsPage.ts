@@ -1,7 +1,7 @@
 "use client"
 import { logger } from "@/lib/logger";
 
-import React, { useState } from "react"
+import React, { useState, useMemo } from "react"
 import { useWorkspaceStore } from "@/store/workspaceStore"
 import {
   useHabitsQuery,
@@ -11,6 +11,7 @@ import {
   useHabitStatsQuery,
   useReorderHabitsMutation,
   useUpdateHabitMutation,
+  usePendingHabitLogKeys,
 } from "@/hooks/useHabits"
 import { format, parseISO, startOfWeek, addDays, getDaysInMonth, startOfMonth, endOfMonth, eachDayOfInterval, addMonths, subMonths } from "date-fns"
 import { confirmDestructive, showError, showSuccessToast } from "@/lib/sweetalert"
@@ -21,13 +22,17 @@ export function useHabitsPage() {
   const userConfig = useWorkspaceStore((state) => state.userConfig)
 
   // Compute active month dates
-  const baseDate = parseISO(activeDate)
-  const monthStart = startOfMonth(baseDate)
-  const monthEnd = endOfMonth(baseDate)
-  const monthDays = eachDayOfInterval({ start: monthStart, end: monthEnd })
+  const baseDate = useMemo(() => parseISO(activeDate), [activeDate])
+  const monthStart = useMemo(() => startOfMonth(baseDate), [baseDate])
+  const monthEnd = useMemo(() => endOfMonth(baseDate), [baseDate])
 
   const startDateStr = format(monthStart, "yyyy-MM-dd")
   const endDateStr = format(monthEnd, "yyyy-MM-dd")
+
+  const monthDays = useMemo(
+    () => eachDayOfInterval({ start: monthStart, end: monthEnd }),
+    [monthStart, monthEnd]
+  )
 
   // Navigation handlers
   const handlePrevMonth = (): void => {
@@ -56,7 +61,7 @@ export function useHabitsPage() {
 
   // Form states
   const [newHabitName, setNewHabitName] = useState("")
-  const [newHabitCategory, setNewHabitCategory] = useState("Health & Fitness")
+  const [newHabitCategory, setNewHabitCategory] = useState("General")
   const [newHabitSubCategory, setNewHabitSubCategory] = useState("")
   const [showAddForm, setShowAddForm] = useState(false)
 
@@ -128,8 +133,14 @@ export function useHabitsPage() {
   }
 
   // --- RECAPS LOGIC ---
-  const weekStart = startOfWeek(baseDate, { weekStartsOn: userConfig.startOfWeek as 0 | 1 | 2 | 3 | 4 | 5 | 6 })
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
+  const weekStart = useMemo(
+    () => startOfWeek(baseDate, { weekStartsOn: userConfig.startOfWeek as 0 | 1 | 2 | 3 | 4 | 5 | 6 }),
+    [baseDate, userConfig.startOfWeek]
+  )
+  const weekDays = useMemo(
+    () => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)),
+    [weekStart]
+  )
 
   // Calculate Active Month stats
   const currentMonthStr = activeDate.substring(0, 7) // "YYYY-MM"
@@ -138,14 +149,20 @@ export function useHabitsPage() {
   const isStatsLoading = statsQuery.isLoading || habitsQuery.isLoading
 
   // Prepare weekly chart data from monthlyData logs in-memory
-  const chartData = weekDays.map((day) => {
-    const dayStr = format(day, "yyyy-MM-dd")
-    const completions = logs.filter((l) => l.date === dayStr && l.status.toLowerCase() === "completed").length || 0
-    return {
-      dayLabel: format(day, "EEE"),
-      completions,
-    }
-  })
+  const chartData = useMemo(
+    () =>
+      weekDays.map((day) => {
+        const dayStr = format(day, "yyyy-MM-dd")
+        const completions = logs.filter((l) => l.date === dayStr && l.status.toLowerCase() === "completed").length || 0
+        return {
+          dayLabel: format(day, "EEE"),
+          completions,
+        }
+      }),
+    [weekDays, logs]
+  )
+
+  const pendingHabitLogKeys = usePendingHabitLogKeys()
 
   // Calculate monthly metrics
   const daysInMonth = getDaysInMonth(baseDate)
@@ -174,12 +191,12 @@ export function useHabitsPage() {
     handleAddHabit,
     handleDeleteHabit,
     handleToggleLog,
-    isPendingToggle: toggleLogMutation.isPending,
-    toggleLogVariables: toggleLogMutation.variables,
+    pendingHabitLogKeys,
     isPendingCreate: createHabitMutation.isPending,
     
     // Recaps Data
     isStatsLoading,
+    isStatsError: statsQuery.isError,
     totalHabits,
     completedLogsCount,
     successRate,
