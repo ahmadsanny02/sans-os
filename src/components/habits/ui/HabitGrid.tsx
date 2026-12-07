@@ -33,8 +33,7 @@ interface HabitGridProps {
   handleAddHabit: (e: React.FormEvent) => Promise<void>
   handleDeleteHabit: (id: string) => Promise<void>
   handleToggleLog: (habitId: string, date: string) => void
-  isPendingToggle: boolean
-  toggleLogVariables: { habitId: string; date: string; status?: string } | undefined
+  pendingHabitLogKeys?: string[]
   isPendingCreate: boolean
   handleReorderHabits: (orderedIds: string[]) => Promise<void>
   isPendingReorder: boolean
@@ -61,15 +60,14 @@ export function HabitGrid({
   handleAddHabit,
   handleDeleteHabit,
   handleToggleLog,
-  isPendingToggle,
-  toggleLogVariables,
+  pendingHabitLogKeys = [],
   isPendingCreate,
   handleReorderHabits,
   isPendingReorder,
   onSelectDate,
   handleUpdateHabit,
   isPendingUpdate,
-}: HabitGridProps) {
+}: HabitGridProps): React.JSX.Element {
   const { categories, subCategories } = useCategories()
   const habitCategories = categories.filter((c) => isCategoryInModule(c.module, "habits"))
   const defaultFallbackCategories = ["General"]
@@ -225,6 +223,7 @@ export function HabitGrid({
             </button>
           </div>
           <button
+            type="button"
             onClick={() => setShowAddForm(!showAddForm)}
             className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/95 hover:scale-[1.02] active:scale-95"
           >
@@ -323,7 +322,7 @@ export function HabitGrid({
         <table className="w-full border-collapse text-center text-sm min-w-[850px] sm:min-w-[1200px]">
           <thead>
             <tr className="bg-secondary/50 text-xs font-bold text-muted-foreground border-b border-border/60 uppercase tracking-wider">
-              <th className="px-2 sm:px-6 py-3 sm:py-4 text-left font-bold text-muted-foreground w-32 sm:w-64 min-w-[128px] sm:min-w-[256px] select-none  bg-card/95 backdrop-blur-md z-20 border-r border-border/60 shadow-sm">
+              <th className="sticky left-0 px-2 sm:px-6 py-3 sm:py-4 text-left font-bold text-muted-foreground w-32 sm:w-64 min-w-[128px] sm:min-w-[256px] select-none bg-card/95 backdrop-blur-md z-20 border-r border-border/60 shadow-sm">
                 Habit
               </th>
               {monthDays.map((day) => {
@@ -333,11 +332,20 @@ export function HabitGrid({
                   <th
                     key={day.toISOString()}
                     data-active-date={isSel ? "true" : undefined}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => onSelectDate?.(dayStr)}
-                    className={`px-0.5 sm:px-1 py-2 sm:py-3 font-bold select-none min-w-[32px] sm:min-w-[36px] cursor-pointer hover:bg-secondary/40 transition-colors ${
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault()
+                        onSelectDate?.(dayStr)
+                      }
+                    }}
+                    className={`px-0.5 sm:px-1 py-2 sm:py-3 font-bold select-none min-w-[32px] sm:min-w-[36px] cursor-pointer hover:bg-secondary/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                       isSel ? "text-primary bg-primary/5 font-black" : ""
                     }`}
                     title={`Select ${format(day, "MMMM d, yyyy")}`}
+                    aria-label={`Select ${format(day, "MMMM d, yyyy")}`}
                   >
                     <div className="flex flex-col items-center gap-0.5">
                       <span className="text-micro font-black uppercase tracking-wider opacity-75">
@@ -394,7 +402,7 @@ export function HabitGrid({
                     }`}
                   >
                     {/* Habit Info Cell (Sticky left) */}
-                    <td className="px-2 sm:px-4 py-2 sm:py-3 text-left w-32 sm:w-64 min-w-[128px] sm:min-w-[256px] bg-card/95 backdrop-blur-md z-10 border-r border-border/60 select-none">
+                    <td className="sticky left-0 px-2 sm:px-4 py-2 sm:py-3 text-left w-32 sm:w-64 min-w-[128px] sm:min-w-[256px] bg-card/95 backdrop-blur-md z-10 border-r border-border/60 select-none">
                       <div className="flex items-center justify-between gap-1 sm:gap-1.5">
                         <div className="flex items-center gap-0.5 sm:gap-1 min-w-0 flex-1">
                           {/* Drag handle */}
@@ -446,6 +454,7 @@ export function HabitGrid({
                         </div>
                         <div className="flex items-center gap-0.5 opacity-100 sm:[@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100 shrink-0">
                           <button
+                            type="button"
                             onClick={() => handleOpenEdit(habit)}
                             className="p-1 sm:p-1.5 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all cursor-pointer"
                             aria-label={`Edit ${habit.name}`}
@@ -453,6 +462,7 @@ export function HabitGrid({
                             <Edit2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleDeleteHabit(habit.id)}
                             className="p-1 sm:p-1.5 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all cursor-pointer"
                             aria-label={`Delete ${habit.name}`}
@@ -467,9 +477,7 @@ export function HabitGrid({
                     {monthDays.map((day) => {
                       const dayStr = format(day, "yyyy-MM-dd")
                       const checked = isLogged(habit.id, dayStr)
-                      const isPending = isPendingToggle && 
-                        toggleLogVariables?.habitId === habit.id && 
-                        toggleLogVariables?.date === dayStr
+                      const isPending = pendingHabitLogKeys.includes(`${habit.id}:${dayStr}`)
                       const isSelColumn = dayStr === activeDate
 
                       return (
@@ -481,14 +489,16 @@ export function HabitGrid({
                         >
                           <div className="flex items-center justify-center">
                             <button
+                              type="button"
                               onClick={() => handleToggleLog(habit.id, dayStr)}
                               disabled={isPending}
-                              className={`flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-xl border text-transparent transition-all hover:scale-105 active:scale-95 disabled:opacity-50 ${
+                              className={`flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-xl border text-transparent transition-all hover:scale-105 active:scale-95 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                                 checked
                                   ? `${CHECKED_THEME.bg} ${CHECKED_THEME.color} ${CHECKED_THEME.border} border-2 !text-current`
-                                  : "border-border/60 hover:border-primary/50 dark:hover:bg-slate-800"
+                                  : "border-border/60 hover:border-primary/50 hover:bg-secondary/60"
                               }`}
-                              aria-label={`Mark ${habit.name} check-in`}
+                              aria-label={`Mark ${habit.name} on ${format(day, "MMMM d, yyyy")}`}
+                              aria-pressed={checked}
                             >
                               {isPending ? (
                                 <Loader2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin text-primary" />
