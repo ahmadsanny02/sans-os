@@ -77,25 +77,27 @@ export async function POST(request: Request): Promise<NextResponse> {
       return NextResponse.json({ error: "Name is required" }, { status: 400 })
     }
 
-    // Determine the next order index (max order index + 1)
-    const maxOrderRes = await db
-      .select({ maxOrder: sql<number>`max(${habits.orderIndex})` })
-      .from(habits)
-      .where(eq(habits.userId, user.id))
-    const maxOrder = maxOrderRes[0]?.maxOrder ?? -1
-    const nextOrder = maxOrder + 1
+    const [newHabit] = await db.transaction(async (tx) => {
+      // Determine the next order index (max order index + 1) atomically
+      const maxOrderRes = await tx
+        .select({ maxOrder: sql<number>`max(${habits.orderIndex})` })
+        .from(habits)
+        .where(eq(habits.userId, user.id))
+      const maxOrder = maxOrderRes[0]?.maxOrder ?? -1
+      const nextOrder = maxOrder + 1
 
-    const [newHabit] = await db
-      .insert(habits)
-      .values({
-        userId: user.id,
-        name,
-        category: category || "General",
-        subCategory: subCategory || null,
-        frequency: frequency || "daily",
-        orderIndex: nextOrder,
-      })
-      .returning()
+      return tx
+        .insert(habits)
+        .values({
+          userId: user.id,
+          name,
+          category: category || "General",
+          subCategory: subCategory || null,
+          frequency: frequency || "daily",
+          orderIndex: nextOrder,
+        })
+        .returning()
+    })
 
     return NextResponse.json(newHabit)
   } catch (error) {
@@ -121,9 +123,14 @@ export async function DELETE(request: Request): Promise<NextResponse> {
       return NextResponse.json({ error: "Habit ID is required" }, { status: 400 })
     }
 
-    await db
+    const [deletedHabit] = await db
       .delete(habits)
       .where(and(eq(habits.id, id), eq(habits.userId, user.id)))
+      .returning({ id: habits.id })
+
+    if (!deletedHabit) {
+      return NextResponse.json({ error: "Habit not found" }, { status: 404 })
+    }
 
     return NextResponse.json({ success: true })
   } catch (error) {
