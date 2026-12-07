@@ -19,6 +19,7 @@ interface ChartDataPoint {
 
 interface HabitRecapsProps {
   isStatsLoading: boolean
+  isStatsError?: boolean
   totalHabits: number
   completedLogsCount: number
   successRate: number
@@ -27,11 +28,12 @@ interface HabitRecapsProps {
 
 export function HabitRecaps({
   isStatsLoading,
+  isStatsError = false,
   totalHabits,
   completedLogsCount,
   successRate,
   chartData,
-}: HabitRecapsProps) {
+}: HabitRecapsProps): React.JSX.Element {
   return (
     <div className="grid gap-6 lg:grid-cols-12">
       {/* 1. Monthly Statistics Card */}
@@ -63,6 +65,10 @@ export function HabitRecaps({
               </span>
               <div className="h-6 w-12 bg-muted/20 rounded-md" />
             </div>
+          </div>
+        ) : isStatsError ? (
+          <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/5 py-8 text-center text-xs font-semibold text-destructive">
+            Error loading monthly stats.
           </div>
         ) : (
           <div className="mt-4 space-y-4 flex-1 flex flex-col justify-center">
