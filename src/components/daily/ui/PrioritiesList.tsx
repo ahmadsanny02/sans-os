@@ -15,7 +15,6 @@ interface PrioritiesListProps {
   handleToggleCompleted: (id: string, completed: boolean) => void
   handleDeletePriority: (id: string) => Promise<void>
   handleUpdatePriority: (id: string, text: string, link: string, category: string, subCategory: string | null, date?: string) => Promise<void>
-  isPendingToggle?: boolean
   pendingPriorityIds?: string[]
 }
 
@@ -27,7 +26,7 @@ export function PrioritiesList({
   handleDeletePriority,
   handleUpdatePriority,
   pendingPriorityIds = [],
-}: PrioritiesListProps) {
+}: PrioritiesListProps): React.JSX.Element {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editText, setEditText] = useState("")
   const [editLink, setEditLink] = useState("")
@@ -118,7 +117,7 @@ export function PrioritiesList({
                           handleToggleCompleted(priority.id, priority.completed)
                         }
                       }}
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-lg border transition-all active:scale-95 disabled:opacity-50 mt-0.5 ${
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-xl border transition-all active:scale-95 disabled:opacity-50 mt-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                         priority.completed
                           ? "bg-primary border-primary text-primary-foreground shadow-glow"
                           : "border-border/60 hover:border-primary/50 hover:bg-primary/10 bg-card"
@@ -208,7 +207,7 @@ export function PrioritiesList({
                               type="date"
                               value={editDate}
                               onChange={(e) => setEditDate(e.target.value)}
-                              className="w-full rounded-xl border border-border/80 bg-background px-3.5 py-1.5 text-xs outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/15 [color-scheme:dark]"
+                              className="w-full rounded-xl border border-border/80 bg-background px-3.5 py-1.5 text-xs outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/15"
                               required
                             />
                           </div>
@@ -296,7 +295,7 @@ export function PrioritiesList({
                             )}
                             {priority.rolloverCount > 0 && !priority.completed && (
                               <span
-                                className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-500 px-2 py-0.5 text-micro font-semibold tracking-wide shrink-0"
+                                className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 text-primary px-2 py-0.5 text-micro font-semibold tracking-wide shrink-0"
                                 title={`Rolled over ${priority.rolloverCount} time${priority.rolloverCount > 1 ? "s" : ""}`}
                               >
                                 <RotateCcw className="h-2.5 w-2.5 shrink-0" />
@@ -313,6 +312,7 @@ export function PrioritiesList({
                 {editingId !== priority.id && (
                   <div className="flex items-center gap-1 shrink-0 ml-2">
                     <button
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation()
                         setEditingId(priority.id)
@@ -322,17 +322,18 @@ export function PrioritiesList({
                         setEditSubCategory(priority.subCategory || "")
                         setEditDate(priority.date)
                       }}
-                      className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                      className="p-1.5 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                       aria-label="Edit priority"
                     >
                       <Pencil className="h-4 w-4" />
                     </button>
                     <button
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation()
                         handleDeletePriority(priority.id)
                       }}
-                      className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                      className="p-1.5 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                       aria-label="Delete priority"
                     >
                       <Trash2 className="h-4 w-4" />
