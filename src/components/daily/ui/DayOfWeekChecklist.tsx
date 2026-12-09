@@ -120,21 +120,21 @@ export function DayOfWeekChecklist({
           <button
             type="button"
             onClick={() => selectPreset([1, 2, 3, 4, 5])}
-            className="text-[10px] font-medium px-2 py-0.5 rounded-lg border border-border/60 bg-card/40 hover:bg-card/80 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+            className="text-[10px] font-medium px-2 py-0.5 rounded-xl border border-border/60 bg-card/40 hover:bg-card/80 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
           >
             Senin-Jumat
           </button>
           <button
             type="button"
             onClick={() => selectPreset([6, 0])}
-            className="text-[10px] font-medium px-2 py-0.5 rounded-lg border border-border/60 bg-card/40 hover:bg-card/80 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+            className="text-[10px] font-medium px-2 py-0.5 rounded-xl border border-border/60 bg-card/40 hover:bg-card/80 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
           >
             Weekend
           </button>
           <button
             type="button"
             onClick={() => selectPreset([1, 2, 3, 4, 5, 6, 0])}
-            className="text-[10px] font-medium px-2 py-0.5 rounded-lg border border-border/60 bg-card/40 hover:bg-card/80 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+            className="text-[10px] font-medium px-2 py-0.5 rounded-xl border border-border/60 bg-card/40 hover:bg-card/80 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
           >
             Semua
           </button>
@@ -142,7 +142,7 @@ export function DayOfWeekChecklist({
             <button
               type="button"
               onClick={() => selectPreset([])}
-              className="text-[10px] font-medium px-2 py-0.5 rounded-lg border border-border/60 bg-destructive/10 hover:bg-destructive/20 text-destructive transition-all cursor-pointer"
+              className="text-[10px] font-medium px-2 py-0.5 rounded-xl border border-border/60 bg-destructive/10 hover:bg-destructive/20 text-destructive transition-all cursor-pointer"
             >
               Reset
             </button>
