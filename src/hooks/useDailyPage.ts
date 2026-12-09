@@ -52,11 +52,11 @@ function minutesToTime(mins: number): string {
 }
 
 export function useDailyPage() {
-  const { categories } = useCategories()
+  const { categories } = useCategories({ includeSubCategories: false })
   const activeDate = useWorkspaceStore((state) => state.activeDate)
   const setActiveDate = useWorkspaceStore((state) => state.setActiveDate)
 
-  const baseDate = parseISO(activeDate)
+  const baseDate = useMemo(() => parseISO(activeDate), [activeDate])
 
   // Unified form states
   const [entryTitle, setEntryTitle] = useState("")
@@ -326,12 +326,17 @@ export function useDailyPage() {
     }
   }
 
+  const [promotingTodoIds, setPromotingTodoIds] = useState<string[]>([])
+
   const handlePromoteTodoToPriority = async (todo: DailyTodo): Promise<void> => {
+    if (promotingTodoIds.includes(todo.id)) return
+
     if (listPriorities.length >= 5) {
       await showError("Priority Limit Reached", "Only 5 top priorities are allowed per day. Please complete or delete an existing priority first.")
       return
     }
 
+    setPromotingTodoIds((prev) => [...prev, todo.id])
     try {
       await createPriorityMutation.mutateAsync({
         date: activeDate,
@@ -346,6 +351,8 @@ export function useDailyPage() {
       logger.error(err)
       const errorMsg = err instanceof Error ? err.message : "Failed to move task to priorities."
       await showError("Error", errorMsg)
+    } finally {
+      setPromotingTodoIds((prev) => prev.filter((id) => id !== todo.id))
     }
   }
 
@@ -356,17 +363,24 @@ export function useDailyPage() {
   const toggleHabitMutation = useToggleLogMutation()
   const pendingHabitIds = usePendingHabitIds()
 
-  const todayHabits = (habitsData?.habits || []).map((habit) => {
-    const isCompleted = (habitsData?.logs || []).some(
-      (log) => log.habitId === habit.id && log.date === activeDate && log.status?.toLowerCase() === "completed"
-    )
-    return {
-      id: habit.id,
-      name: habit.name,
-      completed: isCompleted,
-      isHabit: true as const,
-    }
-  })
+  const todayHabits = useMemo(() => {
+    const habits = habitsData?.habits || []
+    const logs = habitsData?.logs || []
+    return habits.map((habit) => {
+      const isCompleted = logs.some(
+        (item) =>
+          item.habitId === habit.id &&
+          item.date === activeDate &&
+          item.status?.toLowerCase() === "completed"
+      )
+      return {
+        id: habit.id,
+        name: habit.name,
+        completed: isCompleted,
+        isHabit: true as const,
+      }
+    })
+  }, [habitsData, activeDate])
 
   const handleToggleHabit = (habitId: string): void => {
     if (pendingHabitIds.includes(habitId)) return
@@ -435,12 +449,12 @@ export function useDailyPage() {
     }
   }
 
-  const activeDayOfWeek = parseISO(activeDate).getDay()
-  const activeDayBlocks = timetableList
-    .filter((block) => block.dayOfWeek === -1 || block.date === activeDate || (block.dayOfWeek === activeDayOfWeek && !block.date))
-    .sort((a, b) => a.startTime.localeCompare(b.startTime))
-
-
+  const activeDayBlocks = useMemo(() => {
+    const activeDayOfWeek = baseDate.getDay()
+    return timetableList
+      .filter((block) => block.dayOfWeek === -1 || block.date === activeDate || (block.dayOfWeek === activeDayOfWeek && !block.date))
+      .sort((a, b) => a.startTime.localeCompare(b.startTime))
+  }, [timetableList, activeDate, baseDate])
 
   const updateBlockMutation = useUpdateTimetableBlockMutation()
 
@@ -451,6 +465,7 @@ export function useDailyPage() {
     endTime?: string
     title?: string
     category?: string
+    subCategory?: string | null
     color?: string
     date?: string | null
     isTodo?: boolean
@@ -481,7 +496,7 @@ export function useDailyPage() {
   // ==========================================
   // Reflections State & Handlers
   // ==========================================
-  const { data: log, isLoading: logLoading } = useDailyLogQuery(activeDate)
+  const { data: log, isLoading: logLoading, isError: logError } = useDailyLogQuery(activeDate)
   const saveReflectionsMutation = useSaveDailyLogMutation()
 
   const [activeReflectionTab, setActiveReflectionTab] = useState<TabType>("journal")
@@ -492,7 +507,13 @@ export function useDailyPage() {
   const loadedLogDateRef = useRef<string | null>(null)
 
   useEffect(() => {
-    if (loadedLogDateRef.current !== activeDate && log !== undefined) {
+    if (loadedLogDateRef.current !== activeDate) {
+      if (log === undefined) {
+        setJournal("")
+        setNotes("")
+        setGratitude("")
+        return
+      }
       loadedLogDateRef.current = activeDate
       setJournal(log?.journal || "")
       setNotes(log?.notes || "")
@@ -548,8 +569,8 @@ export function useDailyPage() {
       })
 
       if (!res.ok) {
-        const errData = await res.json()
-        throw new Error(errData.error || "Failed to upload image")
+        const errData = (await res.json().catch(() => ({}))) as { error?: string }
+        throw new Error(errData.error || `Failed to upload image (${res.status})`)
       }
 
       const data = await res.json()
@@ -661,7 +682,6 @@ export function useDailyPage() {
     handleDeletePriority,
     handleUpdatePriority,
     priorityCreatePending: createPriorityMutation.isPending,
-    priorityTogglePending: togglePriorityMutation.isPending,
     pendingPriorityIds,
 
     // Todos
@@ -672,8 +692,8 @@ export function useDailyPage() {
     handleDeleteTodo,
     handleUpdateTodo,
     todoCreatePending: createTodoMutation.isPending,
-    todoTogglePending: toggleTodoMutation.isPending,
     pendingTodoIds,
+    promotingTodoIds,
     handlePromoteTodoToPriority,
 
     // Timetable
@@ -711,6 +731,7 @@ export function useDailyPage() {
 
     // Reflections
     logLoading,
+    logError,
     activeReflectionTab,
     setActiveReflectionTab,
     journal,
@@ -737,7 +758,6 @@ export function useDailyPage() {
     habitsLoading,
     habitsError,
     handleToggleHabit,
-    isPendingToggleHabit: toggleHabitMutation.isPending,
     pendingHabitIds,
   }
 }
