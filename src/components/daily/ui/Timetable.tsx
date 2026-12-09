@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState } from "react"
+import { parseISO } from "date-fns"
 import {
   TimetableBlock,
   TimetableSubSchedule,
@@ -10,6 +11,7 @@ import {
   useToggleTimetableSubScheduleMutation,
   useDeleteTimetableSubScheduleMutation,
 } from "@/hooks/useDaily"
+import { showError } from "@/lib/sweetalert"
 import { Trash2, Clock, CalendarRange, Link2, Pencil, Plus, CheckSquare, Square, X, Check, ListChecks } from "lucide-react"
 import { useCategories } from "@/hooks/useCategories"
 import { CustomSelect } from "@/components/ui/CustomSelect"
@@ -65,7 +67,7 @@ function minutesToTime(mins: number): string {
   return `${hStr}:${mStr}`
 }
 
-function TimetableSubSchedulesSection({ block }: { block: TimetableBlock }) {
+function TimetableSubSchedulesSection({ block }: { block: TimetableBlock }): React.JSX.Element {
   const activeDate = useWorkspaceStore((state) => state.activeDate)
   const createSubMutation = useCreateTimetableSubScheduleMutation()
   const updateSubMutation = useUpdateTimetableSubScheduleMutation()
@@ -87,37 +89,45 @@ function TimetableSubSchedulesSection({ block }: { block: TimetableBlock }) {
   const totalCount = subSchedules.length
   const progress = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0
 
-  const handleCreateSub = async (e: React.FormEvent) => {
+  const handleCreateSub = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
     if (!newTitle.trim()) return
-    await createSubMutation.mutateAsync({
-      timetableBlockId: block.id,
-      title: newTitle.trim(),
-      startTime: newStart || null,
-      endTime: newEnd || null,
-    })
-    setNewTitle("")
-    setNewStart("")
-    setNewEnd("")
-    setIsAdding(false)
+    try {
+      await createSubMutation.mutateAsync({
+        timetableBlockId: block.id,
+        title: newTitle.trim(),
+        startTime: newStart || null,
+        endTime: newEnd || null,
+      })
+      setNewTitle("")
+      setNewStart("")
+      setNewEnd("")
+      setIsAdding(false)
+    } catch (err) {
+      await showError("Error", err instanceof Error ? err.message : "Failed to add sub-schedule.")
+    }
   }
 
-  const handleStartEditSub = (sub: TimetableSubSchedule) => {
+  const handleStartEditSub = (sub: TimetableSubSchedule): void => {
     setEditingSubId(sub.id)
     setEditTitle(sub.title)
     setEditStart(sub.startTime || "")
     setEditEnd(sub.endTime || "")
   }
 
-  const handleSaveEditSub = async (id: string) => {
+  const handleSaveEditSub = async (id: string): Promise<void> => {
     if (!editTitle.trim()) return
-    await updateSubMutation.mutateAsync({
-      id,
-      title: editTitle.trim(),
-      startTime: editStart || null,
-      endTime: editEnd || null,
-    })
-    setEditingSubId(null)
+    try {
+      await updateSubMutation.mutateAsync({
+        id,
+        title: editTitle.trim(),
+        startTime: editStart || null,
+        endTime: editEnd || null,
+      })
+      setEditingSubId(null)
+    } catch (err) {
+      await showError("Error", err instanceof Error ? err.message : "Failed to update sub-schedule.")
+    }
   }
 
   return (
@@ -136,7 +146,7 @@ function TimetableSubSchedulesSection({ block }: { block: TimetableBlock }) {
           <button
             type="button"
             onClick={() => setIsAdding(true)}
-            className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:text-primary/80 transition-colors py-1 px-2 rounded-lg hover:bg-primary/10 cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:text-primary/80 transition-colors py-1 px-2 rounded-xl hover:bg-primary/10 cursor-pointer"
           >
             <Plus className="h-3 w-3" />
             <span>Add Sub</span>
@@ -226,7 +236,7 @@ function TimetableSubSchedulesSection({ block }: { block: TimetableBlock }) {
                     title={isCompleted ? "Mark incomplete" : "Mark completed"}
                   >
                     {isCompleted ? (
-                      <CheckSquare className="h-4 w-4 text-emerald-500" />
+                      <CheckSquare className="h-4 w-4 text-primary" />
                     ) : (
                       <Square className="h-4 w-4" />
                     )}
@@ -245,12 +255,13 @@ function TimetableSubSchedulesSection({ block }: { block: TimetableBlock }) {
                   )}
                 </div>
 
-                <div className="opacity-0 group-hover/sub:opacity-100 flex items-center gap-1 shrink-0 transition-opacity">
+                <div className="opacity-100 sm:[@media(hover:hover)]:opacity-0 sm:group-hover/sub:opacity-100 focus-within:opacity-100 flex items-center gap-1 shrink-0 transition-opacity">
                   <button
                     type="button"
                     onClick={() => handleStartEditSub(sub)}
                     className="p-1 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
                     title="Edit sub-schedule"
+                    aria-label={`Edit ${sub.title}`}
                   >
                     <Pencil className="h-3 w-3" />
                   </button>
@@ -259,6 +270,7 @@ function TimetableSubSchedulesSection({ block }: { block: TimetableBlock }) {
                     onClick={() => deleteSubMutation.mutate({ id: sub.id, timetableBlockId: block.id })}
                     className="p-1 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
                     title="Delete sub-schedule"
+                    aria-label={`Delete ${sub.title}`}
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>
@@ -332,7 +344,7 @@ export function Timetable({
   handleDeleteBlock,
   handleUpdateBlock,
   activeDayBlocks,
-}: TimetableProps) {
+}: TimetableProps): React.JSX.Element {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editTitle, setEditTitle] = useState("")
   const [editLink, setEditLink] = useState("")
@@ -604,20 +616,20 @@ export function Timetable({
                             onClick={() => setEditIsTodo(!editIsTodo)}
                             className={`flex items-center justify-between w-full rounded-xl border px-3 py-2.5 transition-all duration-200 text-left h-[38px] cursor-pointer select-none ${
                               editIsTodo
-                                ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shadow-sm"
+                                ? "border-primary/50 bg-primary/10 text-primary shadow-sm"
                                 : "border-border bg-card/25 hover:border-border/80 hover:bg-card/40 text-muted-foreground"
                             }`}
                           >
-                            <span className={`text-xs font-bold leading-tight ${editIsTodo ? "text-emerald-500 dark:text-emerald-400" : "text-foreground"}`}>
+                            <span className={`text-xs font-bold leading-tight ${editIsTodo ? "text-primary" : "text-foreground"}`}>
                               To-Do / Focus Task
                             </span>
                             <div
                               className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out px-0.5 ${
-                                editIsTodo ? "bg-emerald-500" : "bg-secondary"
+                                editIsTodo ? "bg-primary" : "bg-secondary"
                               }`}
                             >
                               <span
-                                className={`pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow transition duration-200 ease-in-out ${
+                                className={`pointer-events-none inline-block h-3 w-3 transform rounded-full bg-primary-foreground shadow transition duration-200 ease-in-out ${
                                   editIsTodo ? "translate-x-3" : "translate-x-0"
                                 }`}
                               />
@@ -638,15 +650,18 @@ export function Timetable({
 
                       <div className="flex justify-end gap-2 pt-2">
                         <button
+                          type="button"
                           onClick={() => setEditingId(null)}
                           className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-secondary/35 px-4 py-2 text-xs font-semibold text-muted-foreground shadow-sm transition-all hover:bg-secondary/60 hover:text-foreground hover:scale-[1.02] active:scale-95 cursor-pointer"
                         >
                           Cancel
                         </button>
                         <button
+                          type="button"
                           onClick={async () => {
                             if (!editTitle.trim() || editStartTime >= editEndTime) return
                             if (editScheduleType === "weekly" && editDaysOfWeek.length === 0) return
+                            if (editScheduleType === "custom" && !editDate) return
                             
                             let finalDayOfWeek = -1
                             let finalDate: string | null = null
@@ -658,7 +673,7 @@ export function Timetable({
                               finalDayOfWeek = editDaysOfWeek[0]
                               finalDate = null
                             } else {
-                              finalDayOfWeek = new Date(editDate).getDay()
+                              finalDayOfWeek = parseISO(editDate).getDay()
                               finalDate = editDate
                             }
 
@@ -704,7 +719,8 @@ export function Timetable({
                           disabled={
                             !editTitle.trim() ||
                             editStartTime >= editEndTime ||
-                            (editScheduleType === "weekly" && editDaysOfWeek.length === 0)
+                            (editScheduleType === "weekly" && editDaysOfWeek.length === 0) ||
+                            (editScheduleType === "custom" && !editDate)
                           }
                           className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/95 hover:scale-[1.02] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                         >
@@ -733,7 +749,7 @@ export function Timetable({
                               </span>
                             )}
                             {block.isTodo && (
-                              <span className="rounded-full bg-emerald-500/10 text-emerald-500 dark:bg-emerald-500/20 dark:text-emerald-400 px-2 py-1 text-micro font-extrabold uppercase tracking-wider">
+                              <span className="rounded-full bg-accent text-accent-foreground px-2 py-1 text-micro font-extrabold uppercase tracking-wider">
                                 To-Do
                               </span>
                             )}
@@ -766,6 +782,7 @@ export function Timetable({
 
                         <div className="opacity-100 sm:[@media(hover:hover)]:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 flex items-center gap-1 transition-all shrink-0">
                           <button
+                            type="button"
                             onClick={() => handleStartEdit(block)}
                             className="p-1.5 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all"
                             aria-label="Edit schedule block"
@@ -773,6 +790,7 @@ export function Timetable({
                             <Pencil className="h-4 w-4" />
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleDeleteBlock(block.id)}
                             className="p-1.5 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all"
                             aria-label="Delete schedule block"
