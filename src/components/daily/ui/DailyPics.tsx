@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useRef, useState, useMemo } from "react"
+import React, { useRef, useState, useMemo, useEffect } from "react"
 import Image from "next/image"
 import { createPortal } from "react-dom"
 import { motion, AnimatePresence } from "framer-motion"
@@ -16,10 +16,11 @@ import {
   X,
   Image as ImageIcon,
 } from "lucide-react"
-import { cn, parsePicUrls } from "@/lib/utils"
+import { cn, parsePicUrls, isHttpUrl, isOptimizableImage } from "@/lib/utils"
 
 export interface DailyPicsProps {
   isLoading: boolean
+  isError?: boolean
   isUploading: boolean
   errorMsg: string | null
   picUrls?: string[]
@@ -51,6 +52,7 @@ const slideVariants = {
 
 export function DailyPics({
   isLoading,
+  isError = false,
   isUploading,
   errorMsg,
   picUrls,
@@ -58,7 +60,7 @@ export function DailyPics({
   handleFileChange,
   handleDelete,
   isPendingSave,
-}: DailyPicsProps) {
+}: DailyPicsProps): React.JSX.Element {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [direction, setDirection] = useState(0)
@@ -66,13 +68,31 @@ export function DailyPics({
   const [fullscreenImage, setFullscreenImage] = useState<string | null>(null)
 
   const images = useMemo(() => {
-    if (picUrls && picUrls.length > 0) return picUrls
-    if (picUrl) return parsePicUrls(picUrl)
-    return []
+    const raw = picUrls && picUrls.length > 0 ? picUrls : picUrl ? parsePicUrls(picUrl) : []
+    return raw.filter((u) => isHttpUrl(u))
   }, [picUrls, picUrl])
 
   // Derive clamped active index without setState in effect
   const activeIndex = images.length === 0 ? 0 : Math.min(currentIndex, images.length - 1)
+
+  useEffect(() => {
+    if (!fullscreenImage) return
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") {
+        setFullscreenImage(null)
+      } else if (e.key === "ArrowLeft" && images.length > 1) {
+        const prevIdx = activeIndex > 0 ? activeIndex - 1 : images.length - 1
+        setCurrentIndex(prevIdx)
+        setFullscreenImage(images[prevIdx])
+      } else if (e.key === "ArrowRight" && images.length > 1) {
+        const nextIdx = activeIndex < images.length - 1 ? activeIndex + 1 : 0
+        setCurrentIndex(nextIdx)
+        setFullscreenImage(images[nextIdx])
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [fullscreenImage, activeIndex, images])
 
   const triggerFileInput = (): void => {
     fileInputRef.current?.click()
@@ -147,6 +167,10 @@ export function DailyPics({
       <div className="relative rounded-2xl border border-border/40 bg-card/40 p-2 shadow-sm hover:border-primary/20 transition-all group overflow-hidden h-72 sm:h-80 flex flex-col items-center justify-center">
         {isLoading ? (
           <div className="w-full h-full bg-muted/20 animate-pulse rounded-xl" />
+        ) : isError ? (
+          <div className="w-full rounded-xl border border-destructive/20 bg-destructive/5 py-10 text-center text-xs font-semibold text-destructive">
+            Error loading daily photos.
+          </div>
         ) : images.length > 0 && currentImage && !isCurrentBroken ? (
           <div className="relative w-full h-full rounded-xl overflow-hidden bg-secondary/15 flex items-center justify-center select-none">
             {/* Slide Viewer */}
@@ -175,6 +199,7 @@ export function DailyPics({
                   src={currentImage}
                   alt={`Daily Pic ${activeIndex + 1}`}
                   fill
+                  unoptimized={!isOptimizableImage(currentImage)}
                   sizes="(max-width: 768px) 100vw, 550px"
                   className="object-cover transition-transform duration-300"
                   onError={() => {
@@ -189,7 +214,7 @@ export function DailyPics({
 
             {/* Counter Badge */}
             {images.length > 1 && (
-              <div className="absolute top-3 left-3 z-20 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md text-white text-[11px] font-semibold tracking-wide border border-white/10 shadow-sm pointer-events-none">
+              <div className="absolute top-3 left-3 z-20 px-2.5 py-1 rounded-full bg-card/85 backdrop-blur-md text-foreground text-[11px] font-semibold tracking-wide border border-border/60 shadow-sm pointer-events-none">
                 {activeIndex + 1} / {images.length}
               </div>
             )}
@@ -223,7 +248,7 @@ export function DailyPics({
               <button
                 type="button"
                 onClick={() => setFullscreenImage(currentImage)}
-                className="p-2 rounded-xl bg-black/60 hover:bg-black/80 text-white backdrop-blur-md hover:scale-105 active:scale-95 transition-all shadow-md border border-white/15"
+                className="p-2 rounded-xl bg-card/85 hover:bg-card text-foreground backdrop-blur-md hover:scale-105 active:scale-95 transition-all shadow-md border border-border/60"
                 title="Fullscreen Preview"
                 aria-label="Fullscreen Preview"
               >
@@ -244,7 +269,7 @@ export function DailyPics({
             {/* Pagination Dots at Bottom Center */}
             {images.length > 1 && (
               <div className="absolute bottom-3 inset-x-0 z-20 flex justify-center items-center gap-1.5 pointer-events-auto">
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/10">
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-card/80 backdrop-blur-md border border-border/60">
                   {images.map((_, idx) => (
                     <button
                       key={idx}
@@ -254,7 +279,7 @@ export function DailyPics({
                         "h-2 rounded-full transition-all duration-300",
                         activeIndex === idx
                           ? "w-5 bg-primary"
-                          : "w-2 bg-white/40 hover:bg-white/80"
+                          : "w-2 bg-muted-foreground/40 hover:bg-muted-foreground/80"
                       )}
                       title={`Go to photo ${idx + 1}`}
                       aria-label={`Go to photo ${idx + 1}`}
@@ -325,6 +350,7 @@ export function DailyPics({
                 src={img}
                 alt={`Thumbnail ${idx + 1}`}
                 fill
+                unoptimized={!isOptimizableImage(img)}
                 sizes="56px"
                 className="object-cover"
               />
@@ -357,7 +383,7 @@ export function DailyPics({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-background/90 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200"
           onClick={() => setFullscreenImage(null)}
         >
           <button
@@ -412,6 +438,7 @@ export function DailyPics({
                 src={fullscreenImage}
                 alt="Fullscreen Preview"
                 fill
+                unoptimized={!isOptimizableImage(fullscreenImage)}
                 sizes="100vw"
                 className="object-contain rounded-xl"
                 priority
