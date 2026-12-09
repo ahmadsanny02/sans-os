@@ -29,7 +29,8 @@ interface HabitItem {
 interface DailyTodosProps {
   todos: DailyTodo[];
   isLoading: boolean;
-  isError: boolean;
+  todosError?: boolean;
+  habitsError?: boolean;
   handleToggleCompleted: (id: string, completed: boolean) => void;
   handleDeleteTodo: (id: string) => Promise<void>;
   handleUpdateTodo: (
@@ -40,27 +41,28 @@ interface DailyTodosProps {
     subCategory?: string | null,
   ) => Promise<void>;
   handlePromoteTodoToPriority?: (todo: DailyTodo) => Promise<void>;
-  isPendingToggleTodo?: boolean;
   pendingTodoIds?: string[];
+  promotingTodoIds?: string[];
   habits?: HabitItem[];
   handleToggleHabit?: (id: string) => void;
-  isPendingToggleHabit?: boolean;
   pendingHabitIds?: string[];
 }
 
 export function DailyTodos({
   todos,
   isLoading,
-  isError,
+  todosError = false,
+  habitsError = false,
   handleToggleCompleted,
   handleDeleteTodo,
   handleUpdateTodo,
   handlePromoteTodoToPriority,
   pendingTodoIds = [],
+  promotingTodoIds = [],
   habits = [],
   handleToggleHabit,
   pendingHabitIds = [],
-}: DailyTodosProps) {
+}: DailyTodosProps): React.JSX.Element {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
   const [editCategory, setEditCategory] = useState("");
@@ -77,6 +79,7 @@ export function DailyTodos({
   const totalHabits = habits.length;
   const completedCount = completedTodos + completedHabits;
   const totalCount = totalTodos + totalHabits;
+  const bothError = todosError && habitsError;
 
   const sortedHabits = [...habits].sort((a, b) => {
     if (a.completed === b.completed) return 0;
@@ -115,18 +118,22 @@ export function DailyTodos({
             <div className="w-full h-12 bg-muted/20 animate-pulse rounded-xl" />
             <div className="w-full h-12 bg-muted/20 animate-pulse rounded-xl" />
           </div>
-        ) : isError ? (
+        ) : bothError ? (
           <div className="flex items-center justify-center h-32 text-sm font-semibold border rounded-xl border-destructive/20 bg-destructive/5 text-destructive">
             Error loading checklist. Please check connection.
           </div>
-        ) : totalCount === 0 ? (
+        ) : totalCount === 0 && !todosError && !habitsError ? (
           <div className="py-10 text-sm text-center border border-dashed rounded-2xl border-border/60 text-muted-foreground">
             No tasks or habits for today. Add one above!
           </div>
         ) : (
           <div className="space-y-4">
             {/* Habits Section */}
-            {habits.length > 0 && (
+            {habitsError ? (
+              <div className="py-4 text-xs font-semibold text-center border rounded-xl border-destructive/20 bg-destructive/5 text-destructive">
+                Error loading habits.
+              </div>
+            ) : habits.length > 0 && (
               <div className="space-y-2">
                 <div className="px-1 text-xs font-bold tracking-wider uppercase text-muted-foreground/80">
                   Habits
@@ -161,7 +168,7 @@ export function DailyTodos({
                               }
                             }}
                             disabled={isHabitPending}
-                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-lg border transition-all active:scale-95 ${
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-xl border transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                               habit.completed
                                 ? "bg-primary border-primary text-primary-foreground shadow-glow"
                                 : "border-border/60 hover:border-primary/50 bg-card"
@@ -199,7 +206,11 @@ export function DailyTodos({
             )}
 
             {/* Todos Section */}
-            {todos.length > 0 && (
+            {todosError ? (
+              <div className="py-4 text-xs font-semibold text-center border rounded-xl border-destructive/20 bg-destructive/5 text-destructive">
+                Error loading daily tasks.
+              </div>
+            ) : todos.length > 0 && (
               <div className="space-y-2">
                 <div className="px-1 text-xs font-bold tracking-wider uppercase text-muted-foreground/80">
                   Tasks
@@ -207,6 +218,7 @@ export function DailyTodos({
                 <div className="space-y-2">
                   {sortedTodos.map((todo) => {
                     const isTodoPending = pendingTodoIds.includes(todo.id);
+                    const isPromoting = promotingTodoIds.includes(todo.id);
 
                     return (
                       <div
@@ -238,7 +250,7 @@ export function DailyTodos({
                                 handleToggleCompleted(todo.id, todo.completed);
                               }
                             }}
-                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-lg border transition-all active:scale-95 disabled:opacity-50 mt-0.5 ${
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-xl border transition-all active:scale-95 disabled:opacity-50 mt-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                               todo.completed
                                 ? "bg-primary border-primary text-primary-foreground shadow-glow"
                                 : "border-border/60 hover:border-primary/50 hover:bg-primary/10 bg-card"
@@ -388,7 +400,7 @@ export function DailyTodos({
                                   )}
                                   {todo.rolloverCount > 0 && (
                                     <span
-                                      className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-500 px-2 py-0.5 text-micro font-semibold tracking-wide shrink-0"
+                                      className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 text-primary px-2 py-0.5 text-micro font-semibold tracking-wide shrink-0"
                                       title={`Rolled over ${todo.rolloverCount} time${todo.rolloverCount > 1 ? "s" : ""}`}
                                     >
                                       <RotateCcw className="h-2.5 w-2.5 shrink-0" />
@@ -411,6 +423,7 @@ export function DailyTodos({
                         {editingId === todo.id ? (
                           <>
                             <button
+                              type="button"
                               onClick={async (e) => {
                                 e.stopPropagation();
                                 if (!editText.trim()) return;
@@ -424,17 +437,18 @@ export function DailyTodos({
                                 setEditingId(null);
                               }}
                               disabled={!editText.trim()}
-                              className="p-1.5 rounded-lg text-emerald-500 hover:bg-emerald-500/10 transition-colors disabled:opacity-50"
+                              className="p-1.5 rounded-xl text-primary hover:bg-primary/10 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                               aria-label="Save todo changes"
                             >
                               <Check className="h-4 w-4 stroke-[3]" />
                             </button>
                             <button
+                              type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setEditingId(null);
                               }}
-                              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                              className="p-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                               aria-label="Cancel editing"
                             >
                               <X className="w-4 h-4" />
@@ -445,18 +459,26 @@ export function DailyTodos({
                             {handlePromoteTodoToPriority && (
                               <button
                                 type="button"
+                                disabled={isPromoting || isTodoPending}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  handlePromoteTodoToPriority(todo);
+                                  if (!isPromoting) {
+                                    handlePromoteTodoToPriority(todo);
+                                  }
                                 }}
-                                className="p-1.5 rounded-lg text-muted-foreground hover:text-amber-500 hover:bg-amber-500/10 transition-colors"
+                                className="p-1.5 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors disabled:opacity-50 disabled:cursor-wait focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                 title="Move to Top 5 Priorities"
                                 aria-label={`Move ${todo.text} to Top 5 Priorities`}
                               >
-                                <Flame className="w-4 h-4" />
+                                {isPromoting ? (
+                                  <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                                ) : (
+                                  <Flame className="w-4 h-4" />
+                                )}
                               </button>
                             )}
                             <button
+                              type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setEditingId(todo.id);
@@ -465,17 +487,18 @@ export function DailyTodos({
                                 setEditCategory(todo.category || "General");
                                 setEditSubCategory(todo.subCategory || "");
                               }}
-                              className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                              className="p-1.5 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                               aria-label="Edit todo item"
                             >
                               <Pencil className="w-4 h-4" />
                             </button>
                             <button
+                              type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleDeleteTodo(todo.id);
                               }}
-                              className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                              className="p-1.5 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                               aria-label="Delete todo item"
                             >
                               <Trash2 className="w-4 h-4" />
