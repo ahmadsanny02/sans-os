@@ -7,6 +7,7 @@ type TabType = "journal" | "gratitude" | "notes"
 
 interface DailyReflectionsProps {
   isLoading: boolean
+  isError?: boolean
   activeTab: TabType
   setActiveTab: (tab: TabType) => void
   journal: string
@@ -21,6 +22,7 @@ interface DailyReflectionsProps {
 
 export function DailyReflections({
   isLoading,
+  isError = false,
   activeTab,
   setActiveTab,
   journal,
@@ -31,11 +33,11 @@ export function DailyReflections({
   setGratitude,
   handleSave,
   isPendingSave,
-}: DailyReflectionsProps) {
+}: DailyReflectionsProps): React.JSX.Element {
   const tabs = [
-    { id: "journal" as TabType, label: "My Journal", icon: BookOpen, color: "text-blue-500" },
-    { id: "gratitude" as TabType, label: "Daily Gratitude", icon: Heart, color: "text-rose-500" },
-    { id: "notes" as TabType, label: "Daily Notes", icon: FileText, color: "text-amber-500" },
+    { id: "journal" as TabType, label: "My Journal", icon: BookOpen },
+    { id: "gratitude" as TabType, label: "Daily Gratitude", icon: Heart },
+    { id: "notes" as TabType, label: "Daily Notes", icon: FileText },
   ]
 
   return (
@@ -60,13 +62,14 @@ export function DailyReflections({
           return (
             <button
               key={tab.id}
+              type="button"
               onClick={() => setActiveTab(tab.id)}
               className={`flex-1 flex items-center justify-center gap-2 py-2 text-xs font-semibold rounded-xl transition-all ${isActive
                 ? "bg-card text-foreground shadow-sm border border-border/40"
                 : "text-muted-foreground hover:text-foreground"
                 }`}
             >
-              <Icon className={`h-4 w-4 ${isActive ? tab.color : "text-muted-foreground"}`} />
+              <Icon className={`h-4 w-4 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
               {tab.label}
             </button>
           )
@@ -80,6 +83,10 @@ export function DailyReflections({
             <div className="h-4 w-full bg-muted/20 rounded-md" />
             <div className="h-4 w-5/6 bg-muted/20 rounded-md" />
             <div className="h-4 w-3/4 bg-muted/20 rounded-md" />
+          </div>
+        ) : isError ? (
+          <div className="flex flex-1 items-center justify-center rounded-xl border border-destructive/20 bg-destructive/5 py-8 text-center text-xs font-semibold text-destructive">
+            Error loading daily reflections. Saving is disabled to prevent overwriting data.
           </div>
         ) : (
           <>
@@ -126,8 +133,9 @@ export function DailyReflections({
       </div>
       <div className="flex justify-end">
         <button
+          type="button"
           onClick={handleSave}
-          disabled={isLoading || isPendingSave}
+          disabled={isLoading || isError || isPendingSave}
           className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/95 disabled:opacity-50 active:scale-95 animate-in"
         >
           {isPendingSave ? (
