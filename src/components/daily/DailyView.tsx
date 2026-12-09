@@ -47,10 +47,11 @@ export function DailyView(): React.JSX.Element {
       {!showAddForm ? (
         <div className="flex justify-start">
           <button
+            type="button"
             onClick={() => setShowAddForm(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/95 hover:scale-[1.02] active:scale-95"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/95 hover:scale-[1.02] active:scale-95"
           >
-            <Plus className="h-4 w-4 text-white" />
+            <Plus className="h-4 w-4 text-primary-foreground" />
             <span>Add Flow Item</span>
           </button>
         </div>
@@ -112,7 +113,6 @@ export function DailyView(): React.JSX.Element {
             handleToggleCompleted={dailyData.handleTogglePriority}
             handleDeletePriority={dailyData.handleDeletePriority}
             handleUpdatePriority={dailyData.handleUpdatePriority}
-            isPendingToggle={dailyData.priorityTogglePending}
             pendingPriorityIds={dailyData.pendingPriorityIds}
           />
         </div>
@@ -122,16 +122,16 @@ export function DailyView(): React.JSX.Element {
           <DailyTodos
             todos={dailyData.todos}
             isLoading={dailyData.todosLoading || dailyData.habitsLoading}
-            isError={dailyData.todosError || dailyData.habitsError}
+            todosError={dailyData.todosError}
+            habitsError={dailyData.habitsError}
             handleToggleCompleted={dailyData.handleToggleTodo}
             handleDeleteTodo={dailyData.handleDeleteTodo}
             handleUpdateTodo={dailyData.handleUpdateTodo}
             handlePromoteTodoToPriority={dailyData.handlePromoteTodoToPriority}
-            isPendingToggleTodo={dailyData.todoTogglePending}
             pendingTodoIds={dailyData.pendingTodoIds}
+            promotingTodoIds={dailyData.promotingTodoIds}
             habits={dailyData.habits}
             handleToggleHabit={dailyData.handleToggleHabit}
-            isPendingToggleHabit={dailyData.isPendingToggleHabit}
             pendingHabitIds={dailyData.pendingHabitIds}
           />
         </div>
@@ -153,6 +153,7 @@ export function DailyView(): React.JSX.Element {
         <div className="lg:col-span-6 bento-card p-6">
           <DailyReflections
             isLoading={dailyData.logLoading}
+            isError={dailyData.logError}
             activeTab={dailyData.activeReflectionTab}
             setActiveTab={dailyData.setActiveReflectionTab}
             journal={dailyData.journal}
@@ -169,6 +170,7 @@ export function DailyView(): React.JSX.Element {
         <div className="lg:col-span-6 bento-card p-6">
           <DailyPics
             isLoading={dailyData.logLoading}
+            isError={dailyData.logError}
             isUploading={dailyData.isUploadingPic}
             errorMsg={dailyData.picErrorMsg}
             picUrls={dailyData.picUrls}
@@ -182,5 +184,3 @@ export function DailyView(): React.JSX.Element {
     </div>
   )
 }
-
-export default DailyView
