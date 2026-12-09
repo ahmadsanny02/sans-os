@@ -104,7 +104,7 @@ export function AddDailyEntryCard({
   timetableDaysOfWeek,
   setTimetableDaysOfWeek,
   onClose,
-}: AddDailyEntryCardProps) {
+}: AddDailyEntryCardProps): React.JSX.Element {
   const { categories, subCategories } = useCategories()
   const timetableCategories = categories.filter((c) => isCategoryInModule(c.module, "timetable"))
   const defaultFallbackCategories = ["General"]
@@ -223,8 +223,9 @@ export function AddDailyEntryCard({
                 <button
                   type="button"
                   onClick={() => setExtraDailyRows(extraDailyRows.filter((r) => r.id !== row.id))}
-                  className="p-2.5 rounded-xl border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 transition-all shrink-0 cursor-pointer"
+                  className="p-2.5 rounded-xl border border-destructive/30 text-destructive hover:bg-destructive/10 transition-all shrink-0 cursor-pointer"
                   title="Remove item"
+                  aria-label="Remove item"
                 >
                   <Plus className="h-4 w-4 rotate-45" />
                 </button>
@@ -237,7 +238,7 @@ export function AddDailyEntryCard({
         <div className="pt-1">
           <button
             type="button"
-            onClick={() => setExtraDailyRows([...extraDailyRows, { id: Math.random().toString(), title: "", link: "" }])}
+            onClick={() => setExtraDailyRows([...extraDailyRows, { id: crypto.randomUUID(), title: "", link: "" }])}
             className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:text-primary/80 transition-colors py-1 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -299,7 +300,7 @@ export function AddDailyEntryCard({
         <AnimatePresence initial={false}>
           {(targetTodo || targetPriority || (targetTimetable && timetableScheduleType === "custom")) && (
             <motion.div
-              className="relative z-30 pb-24"
+              className="relative z-30 pb-2"
               initial={{ height: 0, opacity: 0, overflow: "hidden" }}
               animate={{ height: "auto", opacity: 1, transitionEnd: { overflow: "visible" } }}
               exit={{ height: 0, opacity: 0, overflow: "hidden" }}
@@ -526,12 +527,12 @@ export function AddDailyEntryCard({
                       onClick={() => setTimetableIsTodo(!timetableIsTodo)}
                       className={`flex items-center justify-between w-full rounded-xl border px-3 py-2 transition-all duration-200 text-left h-[38px] cursor-pointer select-none ${
                         timetableIsTodo
-                          ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shadow-sm"
+                          ? "border-primary/50 bg-primary/10 text-primary shadow-sm"
                           : "border-border bg-card/25 hover:border-border/80 hover:bg-card/40 text-muted-foreground"
                       }`}
                     >
                       <div className="flex flex-col justify-center min-w-0">
-                        <span className={`text-xs font-bold leading-tight ${timetableIsTodo ? "text-emerald-500 dark:text-emerald-400" : "text-foreground"}`}>
+                        <span className={`text-xs font-bold leading-tight ${timetableIsTodo ? "text-primary" : "text-foreground"}`}>
                           To-Do / Focus Task
                         </span>
                         <span className="text-label opacity-70 leading-tight truncate">
@@ -540,11 +541,11 @@ export function AddDailyEntryCard({
                       </div>
                       <div
                         className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out px-0.5 ${
-                          timetableIsTodo ? "bg-emerald-500" : "bg-secondary"
+                          timetableIsTodo ? "bg-primary" : "bg-secondary"
                         }`}
                       >
                         <span
-                          className={`pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow transition duration-200 ease-in-out ${
+                          className={`pointer-events-none inline-block h-3 w-3 transform rounded-full bg-primary-foreground shadow transition duration-200 ease-in-out ${
                             timetableIsTodo ? "translate-x-3" : "translate-x-0"
                           }`}
                         />
