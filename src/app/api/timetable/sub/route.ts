@@ -5,6 +5,9 @@ import { timetableSubSchedules, timetableBlocks } from "@/types/schema"
 import { eq, and } from "drizzle-orm"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 
+const TIME_REGEX = /^\d{2}:\d{2}(:\d{2})?$/
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/
+
 export async function POST(request: Request): Promise<NextResponse> {
   try {
     const supabase = await createServerSupabaseClient()
@@ -19,8 +22,15 @@ export async function POST(request: Request): Promise<NextResponse> {
     const body = await request.json()
     const { timetableBlockId, title, startTime, endTime } = body
 
-    if (!timetableBlockId || !title) {
+    if (!timetableBlockId || typeof title !== "string" || !title.trim()) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
+    }
+
+    if (
+      (startTime && !TIME_REGEX.test(String(startTime))) ||
+      (endTime && !TIME_REGEX.test(String(endTime)))
+    ) {
+      return NextResponse.json({ error: "Invalid time format" }, { status: 400 })
     }
 
     // Verify timetable block ownership
@@ -71,10 +81,28 @@ export async function PATCH(request: Request): Promise<NextResponse> {
     }
 
     const updateData: Partial<typeof timetableSubSchedules.$inferInsert> = {}
-    if (title !== undefined) updateData.title = title.trim()
-    if (startTime !== undefined) updateData.startTime = startTime || null
-    if (endTime !== undefined) updateData.endTime = endTime || null
+    if (title !== undefined) {
+      if (typeof title !== "string" || !title.trim()) {
+        return NextResponse.json({ error: "Title cannot be empty" }, { status: 400 })
+      }
+      updateData.title = title.trim()
+    }
+    if (startTime !== undefined) {
+      if (startTime && !TIME_REGEX.test(String(startTime))) {
+        return NextResponse.json({ error: "Invalid startTime format" }, { status: 400 })
+      }
+      updateData.startTime = startTime || null
+    }
+    if (endTime !== undefined) {
+      if (endTime && !TIME_REGEX.test(String(endTime))) {
+        return NextResponse.json({ error: "Invalid endTime format" }, { status: 400 })
+      }
+      updateData.endTime = endTime || null
+    }
     if (completed !== undefined) {
+      if (date && !DATE_REGEX.test(String(date))) {
+        return NextResponse.json({ error: "Invalid date format (YYYY-MM-DD)" }, { status: 400 })
+      }
       updateData.completed = completed
       const now = new Date()
       const defaultDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
