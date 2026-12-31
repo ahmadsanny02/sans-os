@@ -547,11 +547,8 @@ export function useDailyPage() {
   const picUrls = useMemo(() => parsePicUrls(log?.picUrl), [log?.picUrl])
   const picUrl = picUrls[0] || undefined
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
-    const fileList = e.target.files
-    if (!fileList || fileList.length === 0) return
-
-    const selectedFiles = Array.from(fileList)
+  const handleUploadFiles = async (selectedFiles: File[]): Promise<void> => {
+    if (selectedFiles.length === 0) return
 
     setIsUploadingPic(true)
     setPicErrorMsg(null)
@@ -595,10 +592,18 @@ export function useDailyPage() {
       setPicErrorMsg(err instanceof Error ? err.message : "Failed to upload image")
     } finally {
       setIsUploadingPic(false)
-      if (e.target) {
-        e.target.value = ""
-      }
     }
+  }
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const fileList = e.target.files
+    if (!fileList || fileList.length === 0) return
+
+    const selectedFiles = Array.from(fileList)
+    if (e.target) {
+      e.target.value = ""
+    }
+    await handleUploadFiles(selectedFiles)
   }
 
   const handleDeletePic = async (indexToDelete?: number): Promise<void> => {
@@ -750,6 +755,7 @@ export function useDailyPage() {
     picUrl,
     picUrls,
     handleFileChange,
+    handleUploadFiles,
     handleDeletePic,
     picSavePending: savePicMutation.isPending || isUploadingPic || isDeletingPic,
 
