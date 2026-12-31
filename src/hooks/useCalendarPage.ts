@@ -6,6 +6,7 @@ import {
   usePrioritiesQuery,
   usePrioritiesRangeQuery,
   useTogglePriorityMutation,
+  usePendingPriorityIds,
   useTimetableQuery,
 } from "@/hooks/useDaily"
 import { useProjectsQuery } from "@/hooks/useProjects"
@@ -53,10 +54,19 @@ export function useCalendarPage() {
   }
 
   // Load details for selected date
-  const { data: dayPriorities = [], isLoading: isLoadingPriorities } = usePrioritiesQuery(selectedDate)
+  const {
+    data: dayPriorities = [],
+    isLoading: isLoadingPriorities,
+    isError: isErrorPriorities,
+  } = usePrioritiesQuery(selectedDate)
   const { data: timetableList = [], isLoading: isLoadingTimetable, isError: isErrorTimetable } = useTimetableQuery()
-  const { data: projectsList = [], isLoading: isLoadingProjects } = useProjectsQuery()
+  const {
+    data: projectsList = [],
+    isLoading: isLoadingProjects,
+    isError: isErrorProjects,
+  } = useProjectsQuery()
   const togglePriorityMutation = useTogglePriorityMutation(selectedDate)
+  const pendingPriorityIds = usePendingPriorityIds()
 
   // Generate date bounds for range query (for calendar grid)
   const startOfWeekConfig = useWorkspaceStore((state) => state.userConfig.startOfWeek)
@@ -93,8 +103,11 @@ export function useCalendarPage() {
   const agendaStartDateStr = useMemo(() => format(agendaMonthStart, "yyyy-MM-dd"), [agendaMonthStart])
   const agendaEndDateStr = useMemo(() => format(agendaMonthEnd, "yyyy-MM-dd"), [agendaMonthEnd])
 
-  const { data: agendaPriorities = [], isLoading: isLoadingAgendaPriorities } =
-    usePrioritiesRangeQuery(agendaStartDateStr, agendaEndDateStr)
+  const {
+    data: agendaPriorities = [],
+    isLoading: isLoadingAgendaPriorities,
+    isError: isErrorAgendaPriorities,
+  } = usePrioritiesRangeQuery(agendaStartDateStr, agendaEndDateStr)
 
   // Compare ongoing/future blocks (real-time updates)
   const realTodayStr = useWorkspaceStore((state) => state.realTodayDate)
@@ -114,30 +127,37 @@ export function useCalendarPage() {
 
   const isSelectedDateToday = selectedDate === realTodayStr
 
-  const activeTimetableBlocks = timetableList
-    .filter((block) => {
-      const selectedDayOfWeek = parseISO(selectedDate).getDay()
-      const isForDay =
-        block.dayOfWeek === -1 ||
-        block.date === selectedDate ||
-        (block.dayOfWeek === selectedDayOfWeek && !block.date)
-      if (!isForDay) return false
+  const activeTimetableBlocks = useMemo(() => {
+    const selectedDayOfWeek = parseISO(selectedDate).getDay()
+    return timetableList
+      .filter((block) => {
+        const isForDay =
+          block.dayOfWeek === -1 ||
+          block.date === selectedDate ||
+          (block.dayOfWeek === selectedDayOfWeek && !block.date)
+        if (!isForDay) return false
 
-      if (isSelectedDateToday) {
-        return block.endTime >= currentTimeStr
-      }
-      return true
-    })
-    .sort((a, b) => a.startTime.localeCompare(b.startTime))
+        if (isSelectedDateToday) {
+          return block.endTime >= currentTimeStr
+        }
+        return true
+      })
+      .sort((a, b) => a.startTime.localeCompare(b.startTime))
+  }, [timetableList, selectedDate, isSelectedDateToday, currentTimeStr])
 
-  const selectedDateFormatted = format(parseISO(selectedDate), "EEEE, MMMM d, yyyy")
+  const selectedDateFormatted = useMemo(
+    () => format(parseISO(selectedDate), "EEEE, MMMM d, yyyy"),
+    [selectedDate]
+  )
 
   const handleTogglePriority = (id: string, completed: boolean): void => {
+    if (pendingPriorityIds.includes(id)) return
     togglePriorityMutation.mutate({ id, completed: !completed })
   }
 
   const gridLoading = isLoadingRangePriorities || isLoadingTimetable
   const gridError = isErrorRangePriorities || isErrorTimetable
+  const agendaError = isErrorAgendaPriorities || isErrorTimetable || isErrorProjects
 
   return {
     currentMonth,
@@ -148,13 +168,15 @@ export function useCalendarPage() {
     handleGoToToday,
     dayPriorities,
     isLoadingPriorities,
+    isErrorPriorities,
     timetableList,
     isLoadingTimetable,
+    isErrorTimetable,
     rangePriorities,
     activeTimetableBlocks,
     selectedDateFormatted,
     handleTogglePriority,
-    isPendingToggle: togglePriorityMutation.isPending,
+    pendingPriorityIds,
     gridLoading,
     gridError,
     // Master Schedule / All Agendas
@@ -170,6 +192,7 @@ export function useCalendarPage() {
     agendaMonthEnd,
     agendaPriorities,
     isLoadingAgendaPriorities,
+    agendaError,
     projectsList,
     isLoadingProjects,
   }
