@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react"
 import { useDailyPage } from "@/hooks/useDailyPage"
+import { useAutoGoogleCalendarSync } from "@/hooks/useGoogleCalendar"
 import { AddDailyEntryCard } from "./ui/AddDailyEntryCard"
 import { PrioritiesList } from "./ui/PrioritiesList"
 import { DailyTodos } from "./ui/DailyTodos"
@@ -14,6 +15,7 @@ import { HeaderPage } from "@/components/ui/HeaderPage"
 
 export function DailyView(): React.JSX.Element {
   const dailyData = useDailyPage()
+  const googleSync = useAutoGoogleCalendarSync()
   const { baseDate, handlePrevDay, handleNextDay, handleGoToToday } = dailyData
   const [showAddForm, setShowAddForm] = useState(false)
 
@@ -145,6 +147,9 @@ export function DailyView(): React.JSX.Element {
           handleDeleteBlock={dailyData.handleDeleteTimetableBlock}
           handleUpdateBlock={dailyData.handleUpdateTimetableBlock}
           activeDayBlocks={dailyData.activeDayBlocks}
+          googleConnected={googleSync.isConnected}
+          isSyncingGoogle={googleSync.isSyncing}
+          onSyncGoogle={googleSync.triggerSync}
         />
       </div>
 
@@ -176,6 +181,7 @@ export function DailyView(): React.JSX.Element {
             picUrls={dailyData.picUrls}
             picUrl={dailyData.picUrl}
             handleFileChange={dailyData.handleFileChange}
+            handleUploadFiles={dailyData.handleUploadFiles}
             handleDelete={dailyData.handleDeletePic}
             isPendingSave={dailyData.picSavePending}
           />
