@@ -37,8 +37,8 @@ export function CalendarMonthGrid({
   timetableList,
   isLoading,
   isError,
-}: CalendarMonthGridProps) {
-  const { categories } = useCategories()
+}: CalendarMonthGridProps): React.JSX.Element {
+  const { categories } = useCategories({ includeSubCategories: false })
   const startOfWeekConfig = useWorkspaceStore((state) => state.userConfig.startOfWeek)
   const monthStart = startOfMonth(currentMonth)
   const monthEnd = endOfMonth(monthStart)
@@ -48,7 +48,11 @@ export function CalendarMonthGrid({
   const weekdays = startOfWeekConfig === 1
     ? ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
     : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-  const daysGrid = eachDayOfInterval({ start: gridStart, end: gridEnd })
+  const daysGrid = React.useMemo(
+    () => eachDayOfInterval({ start: gridStart, end: gridEnd }),
+    [gridStart.getTime(), gridEnd.getTime()]
+  )
+  const parsedSelectedDate = React.useMemo(() => parseISO(selectedDate), [selectedDate])
 
   return (
     <div className="space-y-4">
@@ -75,7 +79,7 @@ export function CalendarMonthGrid({
         <div className="grid grid-cols-7 bg-border/30 gap-[1px]">
           {daysGrid.map((day, idx) => {
             const dateStr = format(day, "yyyy-MM-dd")
-            const isSel = isSameDay(day, parseISO(selectedDate))
+            const isSel = isSameDay(day, parsedSelectedDate)
             const isCurrMonth = isSameMonth(day, currentMonth)
             const isTday = isToday(day)
 
@@ -194,16 +198,7 @@ export function CalendarMonthGrid({
                       <div className="flex sm:hidden flex-wrap gap-1.5 justify-center items-center mt-auto">
                         {allItems.map((item) => {
                           if (item.type === "timetable") {
-                            let dotColorClass = "bg-blue-500"
-                            if (item.color === "green") dotColorClass = "bg-emerald-500"
-                            else if (item.color === "purple") dotColorClass = "bg-purple-500"
-                            else if (item.color === "amber") dotColorClass = "bg-amber-500"
-                            else if (item.color === "red") dotColorClass = "bg-rose-500"
-                            else if (item.color === "pink") dotColorClass = "bg-pink-500"
-                            else if (item.color === "teal") dotColorClass = "bg-teal-500"
-                            else if (item.color === "orange") dotColorClass = "bg-orange-500"
-                            else if (item.color === "indigo") dotColorClass = "bg-indigo-500"
-                            else if (item.color === "slate") dotColorClass = "bg-slate-500"
+                            const dotColorClass = getColorStyle(item.color).dotClass
 
                             return (
                               <span
