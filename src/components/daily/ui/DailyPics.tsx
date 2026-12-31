@@ -17,6 +17,7 @@ import {
   Image as ImageIcon,
 } from "lucide-react"
 import { cn, parsePicUrls, isHttpUrl, isOptimizableImage } from "@/lib/utils"
+import { ImageCropModal } from "./ImageCropModal"
 
 export interface DailyPicsProps {
   isLoading: boolean
@@ -26,6 +27,7 @@ export interface DailyPicsProps {
   picUrls?: string[]
   picUrl?: string | undefined
   handleFileChange: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>
+  handleUploadFiles?: (files: File[]) => Promise<void>
   handleDelete: (index?: number) => Promise<void>
   isPendingSave: boolean
 }
@@ -58,6 +60,7 @@ export function DailyPics({
   picUrls,
   picUrl,
   handleFileChange,
+  handleUploadFiles,
   handleDelete,
   isPendingSave,
 }: DailyPicsProps): React.JSX.Element {
@@ -66,6 +69,27 @@ export function DailyPics({
   const [direction, setDirection] = useState(0)
   const [brokenUrls, setBrokenUrls] = useState<Record<string, boolean>>({})
   const [fullscreenImage, setFullscreenImage] = useState<string | null>(null)
+  const [pendingCropFiles, setPendingCropFiles] = useState<File[]>([])
+
+  const onInputFileSelect = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const fileList = e.target.files
+    if (!fileList || fileList.length === 0) return
+
+    if (handleUploadFiles) {
+      const selected = Array.from(fileList)
+      e.target.value = ""
+      setPendingCropFiles(selected)
+    } else {
+      await handleFileChange(e)
+    }
+  }
+
+  const handleCropComplete = async (croppedFiles: File[]): Promise<void> => {
+    setPendingCropFiles([])
+    if (handleUploadFiles && croppedFiles.length > 0) {
+      await handleUploadFiles(croppedFiles)
+    }
+  }
 
   const images = useMemo(() => {
     const raw = picUrls && picUrls.length > 0 ? picUrls : picUrl ? parsePicUrls(picUrl) : []
@@ -322,7 +346,7 @@ export function DailyPics({
         <input
           type="file"
           ref={fileInputRef}
-          onChange={handleFileChange}
+          onChange={onInputFileSelect}
           accept="image/jpeg,image/png,image/webp,image/gif"
           multiple
           className="hidden"
@@ -376,6 +400,15 @@ export function DailyPics({
           <AlertCircle className="h-3.5 w-3.5" />
           {errorMsg}
         </p>
+      )}
+
+      {/* Image Crop Modal (before upload) */}
+      {pendingCropFiles.length > 0 && (
+        <ImageCropModal
+          files={pendingCropFiles}
+          onCancel={() => setPendingCropFiles([])}
+          onComplete={handleCropComplete}
+        />
       )}
 
       {/* Fullscreen Lightbox Modal */}
