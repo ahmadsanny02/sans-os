@@ -12,7 +12,7 @@ import {
   useDeleteTimetableSubScheduleMutation,
 } from "@/hooks/useDaily"
 import { showError } from "@/lib/sweetalert"
-import { Trash2, Clock, CalendarRange, Link2, Pencil, Plus, CheckSquare, Square, X, Check, ListChecks } from "lucide-react"
+import { Trash2, Clock, CalendarRange, Link2, Pencil, Plus, CheckSquare, Square, X, Check, ListChecks, RefreshCw, CalendarCheck2 } from "lucide-react"
 import { useCategories } from "@/hooks/useCategories"
 import { CustomSelect } from "@/components/ui/CustomSelect"
 import { CustomTimePicker } from "@/components/ui/CustomTimePicker"
@@ -52,6 +52,9 @@ interface TimetableProps {
     subCategory?: string | null
   }) => Promise<void>
   activeDayBlocks: TimetableBlock[]
+  googleConnected?: boolean
+  isSyncingGoogle?: boolean
+  onSyncGoogle?: () => void
 }
 
 function timeToMinutes(t: string): number {
@@ -344,6 +347,9 @@ export function Timetable({
   handleDeleteBlock,
   handleUpdateBlock,
   activeDayBlocks,
+  googleConnected = false,
+  isSyncingGoogle = false,
+  onSyncGoogle,
 }: TimetableProps): React.JSX.Element {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editTitle, setEditTitle] = useState("")
@@ -437,7 +443,7 @@ export function Timetable({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <h3 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
             Timetable Schedule
@@ -446,6 +452,18 @@ export function Timetable({
             Flexible schedule blocks for today
           </p>
         </div>
+        {googleConnected && onSyncGoogle && (
+          <button
+            type="button"
+            onClick={onSyncGoogle}
+            disabled={isSyncingGoogle}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border/60 bg-secondary/40 px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-secondary/70 transition-all disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            title="Sync with Google Calendar"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 text-primary ${isSyncingGoogle ? "animate-spin" : ""}`} />
+            <span>{isSyncingGoogle ? "Syncing..." : "Sync Google"}</span>
+          </button>
+        )}
       </div>
 
       {/* Timeline List (Flat Bento Container) */}
@@ -751,6 +769,15 @@ export function Timetable({
                             {block.isTodo && (
                               <span className="rounded-full bg-accent text-accent-foreground px-2 py-1 text-micro font-extrabold uppercase tracking-wider">
                                 To-Do
+                              </span>
+                            )}
+                            {block.googleEventId && (
+                              <span
+                                className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/10 text-primary px-2 py-1 text-micro font-extrabold uppercase tracking-wider"
+                                title="Synced with Google Calendar"
+                              >
+                                <CalendarCheck2 className="h-3 w-3 shrink-0" />
+                                Google
                               </span>
                             )}
                           </div>
