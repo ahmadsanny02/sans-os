@@ -147,6 +147,7 @@ export function DailyView(): React.JSX.Element {
           handleDeleteBlock={dailyData.handleDeleteTimetableBlock}
           handleUpdateBlock={dailyData.handleUpdateTimetableBlock}
           activeDayBlocks={dailyData.activeDayBlocks}
+          timetableList={dailyData.timetableList}
           googleConnected={googleSync.isConnected}
           isSyncingGoogle={googleSync.isSyncing}
           onSyncGoogle={googleSync.triggerSync}
