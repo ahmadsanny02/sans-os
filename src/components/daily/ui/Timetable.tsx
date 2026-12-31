@@ -6,6 +6,7 @@ import {
   TimetableBlock,
   TimetableSubSchedule,
   useCreateTimetableBlockMutation,
+  useDeleteTimetableBlockMutation,
   useCreateTimetableSubScheduleMutation,
   useUpdateTimetableSubScheduleMutation,
   useToggleTimetableSubScheduleMutation,
@@ -52,6 +53,7 @@ interface TimetableProps {
     subCategory?: string | null
   }) => Promise<void>
   activeDayBlocks: TimetableBlock[]
+  timetableList?: TimetableBlock[]
   googleConnected?: boolean
   isSyncingGoogle?: boolean
   onSyncGoogle?: () => void
@@ -347,11 +349,13 @@ export function Timetable({
   handleDeleteBlock,
   handleUpdateBlock,
   activeDayBlocks,
+  timetableList = [],
   googleConnected = false,
   isSyncingGoogle = false,
   onSyncGoogle,
 }: TimetableProps): React.JSX.Element {
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingSiblings, setEditingSiblings] = useState<TimetableBlock[]>([])
   const [editTitle, setEditTitle] = useState("")
   const [editLink, setEditLink] = useState("")
   const [editStartTime, setEditStartTime] = useState("08:00")
@@ -365,6 +369,7 @@ export function Timetable({
   const [editDate, setEditDate] = useState("")
   const [editDaysOfWeek, setEditDaysOfWeek] = useState<number[]>([0])
   const createBlockMutation = useCreateTimetableBlockMutation()
+  const deleteBlockMutation = useDeleteTimetableBlockMutation()
   const { categories, subCategories } = useCategories()
   const timetableCategories = categories.filter((c) => isCategoryInModule(c.module, "timetable"))
   const defaultFallbackCategories = ["General"]
@@ -394,7 +399,19 @@ export function Timetable({
     } else {
       setEditScheduleType("weekly")
       setEditDate("")
-      setEditDaysOfWeek([block.dayOfWeek])
+      const sourceList = timetableList.length > 0 ? timetableList : activeDayBlocks
+      const siblings = sourceList.filter(
+        (b) =>
+          !b.date &&
+          b.dayOfWeek >= 0 &&
+          b.title === block.title &&
+          b.startTime === block.startTime &&
+          b.endTime === block.endTime &&
+          (b.category || "General") === (block.category || "General")
+      )
+      const uniqueDays = Array.from(new Set(siblings.map((s) => s.dayOfWeek)))
+      setEditingSiblings(siblings.length > 0 ? siblings : [block])
+      setEditDaysOfWeek(uniqueDays.length > 0 ? uniqueDays : [block.dayOfWeek])
     }
 
     try {
@@ -709,9 +726,35 @@ export function Timetable({
                               subCategory: editSubCategory || null,
                             })
 
-                            if (editScheduleType === "weekly" && editDaysOfWeek.length > 1) {
-                              const additionalDays = editDaysOfWeek.slice(1)
-                              for (const extraDay of additionalDays) {
+                            if (editScheduleType === "weekly") {
+                              const otherSiblings = editingSiblings.filter((s) => s.id !== block.id)
+                              const remainingDays = editDaysOfWeek.slice(1)
+
+                              // Update siblings whose dayOfWeek is still selected
+                              for (const sib of otherSiblings) {
+                                if (remainingDays.includes(sib.dayOfWeek)) {
+                                  await handleUpdateBlock({
+                                    id: sib.id,
+                                    title: editTitle.trim(),
+                                    link: editLink.trim(),
+                                    category: editCategory,
+                                    color: editColor,
+                                    startTime: editStartTime,
+                                    endTime: editEndTime,
+                                    isTodo: editIsTodo,
+                                    dayOfWeek: sib.dayOfWeek,
+                                    date: null,
+                                    subCategory: editSubCategory || null,
+                                  })
+                                } else {
+                                  await deleteBlockMutation.mutateAsync(sib.id)
+                                }
+                              }
+
+                              // Create blocks for newly added days
+                              const existingOtherDays = new Set(otherSiblings.map((s) => s.dayOfWeek))
+                              const daysToCreate = remainingDays.filter((d) => !existingOtherDays.has(d))
+                              for (const extraDay of daysToCreate) {
                                 await createBlockMutation.mutateAsync({
                                   dayOfWeek: extraDay,
                                   startTime: editStartTime,
@@ -732,6 +775,7 @@ export function Timetable({
                               }
                             }
 
+                            setEditingSiblings([])
                             setEditingId(null)
                           }}
                           disabled={
