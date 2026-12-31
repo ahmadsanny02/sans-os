@@ -124,9 +124,16 @@ export const timetableBlocks = pgTable("timetable_blocks", {
   date: text("date"), // YYYY-MM-DD for one-off custom blocks (null for everyday fixed)
   isTodo: boolean("is_todo").default(false).notNull(),
   link: text("link"),
+  googleEventId: text("google_event_id"),
+  googleCalendarId: text("google_calendar_id"),
+  googleEtag: text("google_etag"),
+  syncSource: text("sync_source").default("sansos").notNull(), // sansos | google
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [
   index("idx_timetable_user_day").on(t.userId, t.dayOfWeek),
+  uniqueIndex("idx_timetable_user_google_event")
+    .on(t.userId, t.googleEventId)
+    .where(sql`${t.googleEventId} is not null`),
 ]).enableRLS()
 
 // 6.5 Timetable Sub-Schedules (Nested breakdown of daily schedule blocks)
@@ -458,5 +465,23 @@ export const subCategories = pgTable("sub_categories", {
 }, (t) => [
   index("idx_sub_categories_category").on(t.categoryId),
   index("idx_sub_categories_user").on(t.userId),
+]).enableRLS()
+
+// 17. Google Calendar OAuth Connections (Two-way sync for specific-date timetable blocks)
+export const googleCalendarConnections = pgTable("google_calendar_connections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull(),
+  googleEmail: text("google_email"),
+  calendarId: text("calendar_id").default("primary").notNull(),
+  timeZone: text("time_zone").default("Asia/Jakarta").notNull(),
+  accessTokenEnc: text("access_token_enc").notNull(),
+  refreshTokenEnc: text("refresh_token_enc").notNull(),
+  tokenExpiresAt: timestamp("token_expires_at").notNull(),
+  syncToken: text("sync_token"),
+  lastSyncedAt: timestamp("last_synced_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex("idx_google_calendar_connections_user").on(t.userId),
 ]).enableRLS()
 
