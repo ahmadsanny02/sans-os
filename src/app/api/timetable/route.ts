@@ -4,6 +4,10 @@ import { db } from "@/lib/db"
 import { timetableBlocks, priorities, timetableSubSchedules } from "@/types/schema"
 import { eq, and, asc } from "drizzle-orm"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+import {
+  pushTimetableBlockToGoogle,
+  removeTimetableBlockFromGoogle,
+} from "@/lib/google-calendar/sync"
 
 const TIME_REGEX = /^\d{2}:\d{2}(:\d{2})?$/
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/
@@ -137,6 +141,16 @@ export async function POST(request: Request): Promise<NextResponse> {
       },
     })
 
+    if (fullBlock?.date) {
+      const syncResult = await pushTimetableBlockToGoogle(user.id, fullBlock)
+      if (syncResult.synced && syncResult.googleEventId) {
+        return NextResponse.json({
+          ...fullBlock,
+          googleEventId: syncResult.googleEventId,
+        })
+      }
+    }
+
     return NextResponse.json(fullBlock)
   } catch (error) {
     return apiError(error)
@@ -161,25 +175,33 @@ export async function DELETE(request: Request): Promise<NextResponse> {
       return NextResponse.json({ error: "Missing block ID" }, { status: 400 })
     }
 
-    const success = await db.transaction(async (tx) => {
-      const [deletedBlock] = await tx
+    const deletedBlock = await db.transaction(async (tx) => {
+      const [deleted] = await tx
         .delete(timetableBlocks)
         .where(and(eq(timetableBlocks.id, id), eq(timetableBlocks.userId, user.id)))
         .returning()
 
-      if (!deletedBlock) {
-        return false
+      if (!deleted) {
+        return null
       }
 
       await tx
         .delete(priorities)
-        .where(and(eq(priorities.userId, user.id), eq(priorities.timetableBlockId, deletedBlock.id)))
+        .where(and(eq(priorities.userId, user.id), eq(priorities.timetableBlockId, deleted.id)))
 
-      return true
+      return deleted
     })
 
-    if (!success) {
+    if (!deletedBlock) {
       return NextResponse.json({ error: "Block not found" }, { status: 404 })
+    }
+
+    if (deletedBlock.googleEventId) {
+      await removeTimetableBlockFromGoogle(
+        user.id,
+        deletedBlock.googleEventId,
+        deletedBlock.googleCalendarId
+      )
     }
 
     return NextResponse.json({ success: true })
@@ -290,14 +312,39 @@ export async function PATCH(request: Request): Promise<NextResponse> {
         }
       }
 
-      return updated
+      return { updated, previousGoogleEventId: existingBlock.googleEventId, previousGoogleCalendarId: existingBlock.googleCalendarId }
     })
 
     if (!updatedBlock) {
       return NextResponse.json({ error: "Block not found" }, { status: 404 })
     }
 
-    return NextResponse.json(updatedBlock)
+    const { updated, previousGoogleEventId, previousGoogleCalendarId } = updatedBlock
+
+    if (updated.date) {
+      const syncResult = await pushTimetableBlockToGoogle(user.id, updated)
+      if (syncResult.synced && syncResult.googleEventId) {
+        return NextResponse.json({
+          ...updated,
+          googleEventId: syncResult.googleEventId,
+        })
+      }
+    } else if (previousGoogleEventId) {
+      // Block converted from Specific Date -> Weekly/Fixed: remove from Google Calendar
+      await removeTimetableBlockFromGoogle(user.id, previousGoogleEventId, previousGoogleCalendarId)
+      const [cleared] = await db
+        .update(timetableBlocks)
+        .set({
+          googleEventId: null,
+          googleCalendarId: null,
+          googleEtag: null,
+        })
+        .where(and(eq(timetableBlocks.id, updated.id), eq(timetableBlocks.userId, user.id)))
+        .returning()
+      return NextResponse.json(cleared || updated)
+    }
+
+    return NextResponse.json(updated)
   } catch (error) {
     return apiError(error)
   }
