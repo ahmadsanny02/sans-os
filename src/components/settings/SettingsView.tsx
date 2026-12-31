@@ -2,9 +2,10 @@
 
 import React, { useEffect } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
-import { Settings, Tag, Timer } from "lucide-react"
+import { Settings, Tag, Timer, Calendar } from "lucide-react"
 import { CategoryManagementView } from "./ui/CategoryManagementView"
 import { PomodoroConfigView } from "@/components/pomodoro/ui/PomodoroConfigView"
+import { GoogleCalendarSettingsView } from "./ui/GoogleCalendarSettingsView"
 import { usePomodoroPage } from "@/hooks/usePomodoroPage"
 
 export function SettingsView(): React.JSX.Element {
@@ -12,7 +13,12 @@ export function SettingsView(): React.JSX.Element {
   const router = useRouter()
   const tabParam = searchParams.get("tab")
 
-  const activeTab: "category" | "pomodoro" = tabParam === "pomodoro" ? "pomodoro" : "category"
+  const activeTab: "category" | "pomodoro" | "integrations" =
+    tabParam === "pomodoro"
+      ? "pomodoro"
+      : tabParam === "integrations"
+        ? "integrations"
+        : "category"
 
   const pomodoroPageData = usePomodoroPage()
 
@@ -20,7 +26,7 @@ export function SettingsView(): React.JSX.Element {
     document.title = "Settings — SansOS Workspace"
   }, [])
 
-  const handleTabChange = (tab: "category" | "pomodoro") => {
+  const handleTabChange = (tab: "category" | "pomodoro" | "integrations"): void => {
     router.push(`/settings?tab=${tab}`)
   }
 
@@ -41,8 +47,9 @@ export function SettingsView(): React.JSX.Element {
       </div>
 
       {/* Navigation Tabs */}
-      <div className="bento-card p-2 flex items-center gap-2 max-w-fit">
+      <div className="bento-card p-2 flex flex-wrap items-center gap-2 max-w-fit">
         <button
+          type="button"
           onClick={() => handleTabChange("category")}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
             activeTab === "category"
@@ -55,6 +62,7 @@ export function SettingsView(): React.JSX.Element {
         </button>
 
         <button
+          type="button"
           onClick={() => handleTabChange("pomodoro")}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
             activeTab === "pomodoro"
@@ -65,14 +73,29 @@ export function SettingsView(): React.JSX.Element {
           <Timer className="h-4 w-4" />
           Pomodoro Configuration
         </button>
+
+        <button
+          type="button"
+          onClick={() => handleTabChange("integrations")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            activeTab === "integrations"
+              ? "bg-primary text-primary-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
+          }`}
+        >
+          <Calendar className="h-4 w-4" />
+          Integrations
+        </button>
       </div>
 
       {/* Tab Content */}
       <div className="pt-2">
         {activeTab === "category" ? (
           <CategoryManagementView />
-        ) : (
+        ) : activeTab === "pomodoro" ? (
           <PomodoroConfigView {...pomodoroPageData} />
+        ) : (
+          <GoogleCalendarSettingsView />
         )}
       </div>
     </div>
