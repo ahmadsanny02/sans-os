@@ -15,14 +15,19 @@ import {
   Layers,
   Sparkles,
   ArrowRight,
+  Loader2,
+  AlertCircle,
 } from "lucide-react"
 import {
   format,
   eachDayOfInterval,
   isToday,
+  parseISO,
+  isValid,
 } from "date-fns"
 import { CustomSelect } from "@/components/ui/CustomSelect"
 import { getColorStyle } from "@/lib/categoryUtils"
+import { useWorkspaceStore } from "@/store/workspaceStore"
 
 const MONTH_NAMES = [
   "January",
@@ -39,7 +44,8 @@ const MONTH_NAMES = [
   "December",
 ]
 
-const YEARS_LIST = [2024, 2025, 2026, 2027, 2028, 2029, 2030]
+const CURRENT_YEAR = new Date().getFullYear()
+const YEARS_LIST = Array.from({ length: 7 }, (_, i) => CURRENT_YEAR - 2 + i)
 
 interface CalendarViewProps {
   currentMonth: Date
@@ -48,12 +54,14 @@ interface CalendarViewProps {
   rangePriorities: Priority[]
   dayPriorities: Priority[]
   isLoadingPriorities: boolean
+  isErrorPriorities?: boolean
   timetableList: TimetableBlock[]
   activeTimetableBlocks: TimetableBlock[]
   isLoadingTimetable: boolean
+  isErrorTimetable?: boolean
   selectedDateFormatted: string
   handleTogglePriority: (id: string, completed: boolean) => void
-  isPendingToggle: boolean
+  pendingPriorityIds?: string[]
   gridLoading: boolean
   gridError: boolean
   // Master Schedule / All Agendas
@@ -69,6 +77,7 @@ interface CalendarViewProps {
   agendaMonthEnd: Date
   agendaPriorities: Priority[]
   isLoadingAgendaPriorities: boolean
+  agendaError?: boolean
   projectsList: Project[]
   isLoadingProjects: boolean
 }
@@ -80,12 +89,14 @@ export function CalendarView({
   rangePriorities,
   dayPriorities,
   isLoadingPriorities,
+  isErrorPriorities = false,
   timetableList,
   activeTimetableBlocks,
   isLoadingTimetable,
+  isErrorTimetable = false,
   selectedDateFormatted,
   handleTogglePriority,
-  isPendingToggle,
+  pendingPriorityIds = [],
   gridLoading,
   gridError,
   agendaMonth,
@@ -100,12 +111,13 @@ export function CalendarView({
   agendaMonthEnd,
   agendaPriorities,
   isLoadingAgendaPriorities,
+  agendaError = false,
   projectsList,
   isLoadingProjects,
-}: CalendarViewProps) {
+}: CalendarViewProps): React.JSX.Element {
   const [agendaStatusFilter, setAgendaStatusFilter] = useState<"pending" | "all" | "completed">("pending")
-  const { categories } = useCategories()
-  const todayStr = useMemo(() => format(new Date(), "yyyy-MM-dd"), [])
+  const { categories } = useCategories({ includeSubCategories: false })
+  const todayStr = useWorkspaceStore((state) => state.realTodayDate)
 
   const monthDays = useMemo(() => {
     try {
@@ -162,38 +174,35 @@ export function CalendarView({
       if (agendaTypeFilter !== "priority" && agendaTypeFilter !== "timetable") {
         projectsList.forEach((proj) => {
           if (proj.deadline) {
-            try {
-              const projDate = format(new Date(proj.deadline), "yyyy-MM-dd")
-              if (projDate === dayStr) {
-                projectItems.push({
-                  id: proj.id,
-                  name: proj.name,
-                  type: "project",
-                  deadline: proj.deadline,
-                  priority: proj.priority,
-                  status: proj.status,
-                })
-              }
-            } catch {}
+            const parsedProjDate = parseISO(proj.deadline)
+            if (isValid(parsedProjDate) && format(parsedProjDate, "yyyy-MM-dd") === dayStr) {
+              projectItems.push({
+                id: proj.id,
+                name: proj.name,
+                type: "project",
+                deadline: proj.deadline,
+                priority: proj.priority,
+                status: proj.status,
+                completed: proj.status?.toLowerCase() === "completed",
+              })
+            }
           }
 
-          proj.tasks.forEach((task) => {
+          ;(proj.tasks || []).forEach((task) => {
             if (task.deadline) {
-              try {
-                const taskDate = format(new Date(task.deadline), "yyyy-MM-dd")
-                if (taskDate === dayStr) {
-                  projectItems.push({
-                    id: task.id,
-                    name: task.name,
-                    type: "task",
-                    projectName: proj.name,
-                    deadline: task.deadline,
-                    priority: task.priority,
-                    status: task.status,
-                    completed: task.completed,
-                  })
-                }
-              } catch {}
+              const parsedTaskDate = parseISO(task.deadline)
+              if (isValid(parsedTaskDate) && format(parsedTaskDate, "yyyy-MM-dd") === dayStr) {
+                projectItems.push({
+                  id: task.id,
+                  name: task.name,
+                  type: "task",
+                  projectName: proj.name,
+                  deadline: task.deadline,
+                  priority: task.priority,
+                  status: task.status,
+                  completed: task.completed,
+                })
+              }
             }
           })
         })
@@ -277,7 +286,7 @@ export function CalendarView({
         </div>
 
         {/* Selected Day Agenda Detail Panel */}
-        <div className="lg:col-span-4 xl:col-span-3 bento-card p-5 flex flex-col h-[fit-content] space-y-6">
+        <div className="lg:col-span-4 xl:col-span-3 bento-card p-6 flex flex-col h-[fit-content] space-y-6">
           <div className="border-b border-border/40 pb-4">
             <h3 className="text-base font-bold text-foreground flex items-center gap-2">
               <Calendar className="h-4 w-4 text-primary shrink-0" />
@@ -299,41 +308,53 @@ export function CalendarView({
 
               {isLoadingPriorities ? (
                 <div className="space-y-2 pt-1 animate-pulse">
-                  <div className="h-10 w-full bg-muted/25 dark:bg-card/15 rounded-lg border border-border/40" />
-                  <div className="h-10 w-full bg-muted/25 dark:bg-card/15 rounded-lg border border-border/40" />
+                  <div className="h-10 w-full bg-muted/25 dark:bg-card/15 rounded-xl border border-border/40" />
+                  <div className="h-10 w-full bg-muted/25 dark:bg-card/15 rounded-xl border border-border/40" />
                 </div>
+              ) : isErrorPriorities ? (
+                <p className="text-xs text-destructive font-semibold pl-1">Error loading priorities</p>
               ) : dayPriorities.length === 0 ? (
                 <p className="text-xs text-muted-foreground italic pl-1">No priorities scheduled</p>
               ) : (
                 <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                  {dayPriorities.map((priority) => (
-                    <div
-                      key={priority.id}
-                      onClick={() => !isPendingToggle && handleTogglePriority(priority.id, priority.completed)}
-                      className={`flex items-start gap-2.5 rounded-lg border p-2.5 transition-all text-xs bg-background/50 cursor-pointer ${
-                        priority.completed ? "border-border/40 opacity-60" : "border-border/60 hover:border-primary/40"
-                      }`}
-                    >
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          handleTogglePriority(priority.id, priority.completed)
-                        }}
-                        disabled={isPendingToggle}
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-all mt-0.5 cursor-pointer disabled:cursor-not-allowed ${
-                          priority.completed
-                            ? "bg-primary border-primary text-primary-foreground shadow-glow"
-                            : "border-border/65 hover:border-primary hover:bg-primary/10 bg-card"
+                  {dayPriorities.map((priority) => {
+                    const isItemPending = pendingPriorityIds.includes(priority.id)
+                    return (
+                      <div
+                        key={priority.id}
+                        onClick={() => !isItemPending && handleTogglePriority(priority.id, priority.completed)}
+                        className={`flex items-start gap-2.5 rounded-xl border p-2.5 transition-all text-xs bg-background/50 ${
+                          isItemPending ? "cursor-wait" : "cursor-pointer"
+                        } ${
+                          priority.completed ? "border-border/40 opacity-60" : "border-border/60 hover:border-primary/40"
                         }`}
-                        aria-label="Toggle completed"
                       >
-                        {priority.completed && <Check className="h-3 w-3 stroke-[3]" />}
-                      </button>
-                      <span className={`leading-normal truncate ${priority.completed ? "line-through text-muted-foreground" : "text-foreground font-semibold"}`}>
-                        {priority.text}
-                      </span>
-                    </div>
-                  ))}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            if (!isItemPending) handleTogglePriority(priority.id, priority.completed)
+                          }}
+                          disabled={isItemPending}
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-xl border transition-all mt-0.5 cursor-pointer disabled:cursor-wait focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                            priority.completed
+                              ? "bg-primary border-primary text-primary-foreground shadow-glow"
+                              : "border-border/65 hover:border-primary hover:bg-primary/10 bg-card"
+                          }`}
+                          aria-label={`Toggle ${priority.text}`}
+                        >
+                          {isItemPending ? (
+                            <Loader2 className={`h-3 w-3 animate-spin ${priority.completed ? "text-primary-foreground" : "text-primary"}`} />
+                          ) : priority.completed ? (
+                            <Check className="h-3 w-3 stroke-[3]" />
+                          ) : null}
+                        </button>
+                        <span className={`leading-normal truncate ${priority.completed ? "line-through text-muted-foreground" : "text-foreground font-semibold"}`}>
+                          {priority.text}
+                        </span>
+                      </div>
+                    )
+                  })}
                 </div>
               )}
             </div>
@@ -347,9 +368,11 @@ export function CalendarView({
 
               {isLoadingTimetable ? (
                 <div className="space-y-2.5 pt-1 animate-pulse">
-                  <div className="h-12 w-full bg-muted/25 dark:bg-card/15 rounded-lg border border-border/40" />
-                  <div className="h-12 w-full bg-muted/25 dark:bg-card/15 rounded-lg border border-border/40" />
+                  <div className="h-12 w-full bg-muted/25 dark:bg-card/15 rounded-xl border border-border/40" />
+                  <div className="h-12 w-full bg-muted/25 dark:bg-card/15 rounded-xl border border-border/40" />
                 </div>
+              ) : isErrorTimetable ? (
+                <p className="text-xs text-destructive font-semibold pl-1">Error loading schedule</p>
               ) : activeTimetableBlocks.length === 0 ? (
                 <p className="text-xs text-muted-foreground italic pl-1">No schedule blocks configured</p>
               ) : (
@@ -420,8 +443,9 @@ export function CalendarView({
             />
 
             <button
+              type="button"
               onClick={handleResetToCurrentMonth}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-secondary/30 px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-all shadow-sm cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-secondary/30 px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-all shadow-sm cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               title="Reset to current month"
             >
               <Sparkles className="h-3.5 w-3.5 text-primary" /> Today
@@ -458,8 +482,9 @@ export function CalendarView({
                 return (
                   <button
                     key={tab.id}
+                    type="button"
                     onClick={() => setAgendaTypeFilter(tab.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all border shrink-0 cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all border shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                       isActive
                         ? "bg-primary text-primary-foreground border-primary shadow-glass shadow-glow"
                         : "bg-secondary/20 hover:bg-secondary/50 border-border/60 text-muted-foreground"
@@ -481,8 +506,9 @@ export function CalendarView({
               ].map((statusTab) => (
                 <button
                   key={statusTab.id}
+                  type="button"
                   onClick={() => setAgendaStatusFilter(statusTab.id as "pending" | "all" | "completed")}
-                  className={`px-2.5 py-1 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                     agendaStatusFilter === statusTab.id
                       ? "bg-card text-foreground shadow-sm border border-border/60"
                       : "text-muted-foreground hover:text-foreground"
@@ -513,8 +539,8 @@ export function CalendarView({
             </span>
             <p className="text-xl font-black text-foreground">{totalTimetableCount}</p>
           </div>
-          <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 space-y-1">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-500 flex items-center gap-1">
+          <div className="rounded-xl border border-accent-foreground/20 bg-accent/40 p-3 space-y-1">
+            <span className="text-xs font-bold uppercase tracking-wider text-accent-foreground flex items-center gap-1">
               <Briefcase className="h-3 w-3" /> Projects
             </span>
             <p className="text-xl font-black text-foreground">{totalProjectsCount}</p>
@@ -539,6 +565,11 @@ export function CalendarView({
                 <div className="h-10 bg-muted/30 rounded-xl" />
               </div>
             </div>
+          </div>
+        ) : agendaError ? (
+          <div className="flex items-center justify-center gap-2 rounded-2xl border border-destructive/20 bg-destructive/5 py-10 text-xs font-semibold text-destructive">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>Error loading agendas for this month. Please try refreshing.</span>
           </div>
         ) : sortedGroupedAgendas.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border/60 py-12 text-center space-y-2">
@@ -569,8 +600,9 @@ export function CalendarView({
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/30 pb-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <button
+                        type="button"
                         onClick={() => setSelectedDate(group.dayStr)}
-                        className="text-sm font-extrabold text-foreground hover:text-primary transition-colors flex items-center gap-1.5 group cursor-pointer"
+                        className="text-sm font-extrabold text-foreground hover:text-primary transition-colors flex items-center gap-1.5 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-lg"
                       >
                         <Calendar className="h-4 w-4 text-primary shrink-0" />
                         <span>{format(group.dayDate, "EEEE, MMMM d, yyyy")}</span>
@@ -599,40 +631,51 @@ export function CalendarView({
                   {/* Day Items List */}
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {/* 1. Priorities */}
-                    {group.dayPriorities.map((p) => (
-                      <div
-                        key={p.id}
-                        onClick={() => !isPendingToggle && handleTogglePriority(p.id, p.completed)}
-                        className={`flex items-start gap-3 rounded-xl border p-3.5 text-xs transition-all cursor-pointer ${
-                          p.completed
-                            ? "border-border/40 bg-secondary/20 opacity-70"
-                            : "border-border/60 bg-card/45 hover:border-primary/40 shadow-sm"
-                        }`}
-                      >
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleTogglePriority(p.id, p.completed)
-                          }}
-                          disabled={isPendingToggle}
-                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-lg border transition-all mt-0.5 cursor-pointer disabled:cursor-not-allowed ${
+                    {group.dayPriorities.map((p) => {
+                      const isItemPending = pendingPriorityIds.includes(p.id)
+                      return (
+                        <div
+                          key={p.id}
+                          onClick={() => !isItemPending && handleTogglePriority(p.id, p.completed)}
+                          className={`flex items-start gap-3 rounded-xl border p-3.5 text-xs transition-all ${
+                            isItemPending ? "cursor-wait" : "cursor-pointer"
+                          } ${
                             p.completed
-                              ? "bg-primary border-primary text-primary-foreground shadow-glow"
-                              : "border-border/65 hover:border-primary bg-card"
+                              ? "border-border/40 bg-secondary/20 opacity-70"
+                              : "border-border/60 bg-card/45 hover:border-primary/40 shadow-sm"
                           }`}
                         >
-                          {p.completed && <Check className="h-3.5 w-3.5 stroke-[3]" />}
-                        </button>
-                        <div className="space-y-1 min-w-0 flex-1">
-                          <span className="text-micro font-black uppercase tracking-wider text-primary block">
-                            Priority
-                          </span>
-                          <p className={`font-semibold leading-relaxed break-words ${p.completed ? "line-through text-muted-foreground" : "text-foreground"}`}>
-                            {p.text}
-                          </p>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              if (!isItemPending) handleTogglePriority(p.id, p.completed)
+                            }}
+                            disabled={isItemPending}
+                            aria-label={`Toggle ${p.text}`}
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-xl border transition-all mt-0.5 cursor-pointer disabled:cursor-wait focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                              p.completed
+                                ? "bg-primary border-primary text-primary-foreground shadow-glow"
+                                : "border-border/65 hover:border-primary bg-card"
+                            }`}
+                          >
+                            {isItemPending ? (
+                              <Loader2 className={`h-3 w-3 animate-spin ${p.completed ? "text-primary-foreground" : "text-primary"}`} />
+                            ) : p.completed ? (
+                              <Check className="h-3.5 w-3.5 stroke-[3]" />
+                            ) : null}
+                          </button>
+                          <div className="space-y-1 min-w-0 flex-1">
+                            <span className="text-micro font-black uppercase tracking-wider text-primary block">
+                              Priority
+                            </span>
+                            <p className={`font-semibold leading-relaxed break-words ${p.completed ? "line-through text-muted-foreground" : "text-foreground"}`}>
+                              {p.text}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      )
+                    })}
 
                     {/* 2. Timetable Blocks */}
                     {group.timetableBlocks.map((b) => {
@@ -662,19 +705,19 @@ export function CalendarView({
                     {group.projectItems.map((item) => (
                       <div
                         key={item.id}
-                        className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 text-xs space-y-1.5 shadow-sm"
+                        className="rounded-xl border border-accent-foreground/25 bg-accent/35 p-3.5 text-xs space-y-1.5 shadow-sm"
                       >
                         <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                          <span className="text-micro font-black uppercase tracking-wider text-amber-500 flex items-center gap-1">
+                          <span className="text-micro font-black uppercase tracking-wider text-accent-foreground flex items-center gap-1">
                             <Briefcase className="h-3 w-3" /> {item.type === "project" ? "Project Deadline" : "Task Deadline"}
                           </span>
                           <div className="flex items-center gap-1.5 flex-wrap">
                             {item.status && (
-                              <span className="text-micro font-extrabold uppercase px-2 py-1 rounded bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                              <span className="text-micro font-extrabold uppercase px-2 py-1 rounded-xl bg-primary/10 text-primary border border-primary/20">
                                 {item.status}
                               </span>
                             )}
-                            <span className="text-micro font-extrabold uppercase px-2 py-1 rounded bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                            <span className="text-micro font-extrabold uppercase px-2 py-1 rounded-xl bg-secondary/70 text-foreground border border-border/60">
                               {item.priority}
                             </span>
                           </div>
