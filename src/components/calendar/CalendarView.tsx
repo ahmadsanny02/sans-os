@@ -2,6 +2,7 @@
 
 import React, { useEffect } from "react"
 import { useCalendarPage } from "@/hooks/useCalendarPage"
+import { useAutoGoogleCalendarSync } from "@/hooks/useGoogleCalendar"
 import { CalendarView } from "./ui/CalendarView"
 import { format } from "date-fns"
 import { Calendar } from "lucide-react"
@@ -9,6 +10,7 @@ import { HeaderPage } from "@/components/ui/HeaderPage"
 
 export function CalendarPageView(): React.JSX.Element {
   const calendarData = useCalendarPage()
+  useAutoGoogleCalendarSync()
   const { currentMonth, handlePrevMonth, handleNextMonth, handleGoToToday } = calendarData
 
   // Update page title
@@ -41,5 +43,3 @@ export function CalendarPageView(): React.JSX.Element {
     </div>
   )
 }
-
-export default CalendarPageView
