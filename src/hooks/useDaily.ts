@@ -48,6 +48,10 @@ export interface TimetableBlock {
   createdAt: string
   date: string | null
   isTodo: boolean
+  googleEventId?: string | null
+  googleCalendarId?: string | null
+  googleEtag?: string | null
+  syncSource?: string
   subSchedules?: TimetableSubSchedule[]
 }
 
