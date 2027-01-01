@@ -59,7 +59,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
 
     const body = await request.json()
-    const { dayOfWeek, startTime, endTime, title, category, subCategory, color, date, isTodo, link, subSchedules } = body
+    const { dayOfWeek, startTime, endTime, title, category, subCategory, color, date, isTodo, link, location, subSchedules } = body
 
     if (dayOfWeek === undefined || !startTime || !endTime || !title) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
@@ -84,6 +84,7 @@ export async function POST(request: Request): Promise<NextResponse> {
           date: date || null,
           isTodo: isTodo ?? false,
           link: link || null,
+          location: location || null,
         })
         .returning()
 
@@ -122,6 +123,7 @@ export async function POST(request: Request): Promise<NextResponse> {
               orderIndex: existing.length,
               completed: false,
               link: link || null,
+              location: location || null,
               timetableBlockId: newBlock.id,
             })
           }
@@ -222,7 +224,7 @@ export async function PATCH(request: Request): Promise<NextResponse> {
     }
 
     const body = await request.json()
-    const { id, dayOfWeek, startTime, endTime, title, category, subCategory, color, date, isTodo, link } = body
+    const { id, dayOfWeek, startTime, endTime, title, category, subCategory, color, date, isTodo, link, location } = body
 
     if (!id) {
       return NextResponse.json({ error: "Missing block ID" }, { status: 400 })
@@ -254,6 +256,7 @@ export async function PATCH(request: Request): Promise<NextResponse> {
       if (date !== undefined) updateData.date = date || null
       if (isTodo !== undefined) updateData.isTodo = isTodo
       if (link !== undefined) updateData.link = link || null
+      if (location !== undefined) updateData.location = location || null
 
       const [updated] = await tx
         .update(timetableBlocks)
@@ -265,6 +268,7 @@ export async function PATCH(request: Request): Promise<NextResponse> {
       if (existingBlock.date) {
         const newTitle = title !== undefined ? title : existingBlock.title
         const newLink = link !== undefined ? (link || null) : existingBlock.link
+        const newLocation = location !== undefined ? (location || null) : existingBlock.location
         const newDate = date !== undefined ? (date || null) : existingBlock.date
 
         const linkedPriority = and(eq(priorities.userId, user.id), eq(priorities.timetableBlockId, id))
@@ -281,7 +285,7 @@ export async function PATCH(request: Request): Promise<NextResponse> {
           }
           await tx
             .update(priorities)
-            .set({ text: newTitle, link: newLink, ...dateFields })
+            .set({ text: newTitle, link: newLink, location: newLocation, ...dateFields })
             .where(linkedPriority)
         } else {
           // Date removed, delete corresponding priority
@@ -297,6 +301,7 @@ export async function PATCH(request: Request): Promise<NextResponse> {
         if (existing.length < 5) {
           const newTitle = title !== undefined ? title : existingBlock.title
           const newLink = link !== undefined ? (link || null) : existingBlock.link
+          const newLocation = location !== undefined ? (location || null) : existingBlock.location
           const alreadyExists = existing.some((p) => p.timetableBlockId === id || p.text === newTitle)
           if (!alreadyExists) {
             await tx.insert(priorities).values({
@@ -306,6 +311,7 @@ export async function PATCH(request: Request): Promise<NextResponse> {
               orderIndex: existing.length,
               completed: false,
               link: newLink,
+              location: newLocation,
               timetableBlockId: id,
             })
           }
