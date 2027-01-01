@@ -61,9 +61,6 @@ export function useHabitsPage() {
 
   // Form states
   const [newHabitName, setNewHabitName] = useState("")
-  const [newHabitCategory, setNewHabitCategory] = useState("General")
-  const [newHabitSubCategory, setNewHabitSubCategory] = useState("")
-  const [showAddForm, setShowAddForm] = useState(false)
 
   const handleAddHabit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
@@ -71,13 +68,9 @@ export function useHabitsPage() {
 
     try {
       await createHabitMutation.mutateAsync({
-        name: newHabitName,
-        category: newHabitCategory,
-        subCategory: newHabitSubCategory || null,
+        name: newHabitName.trim(),
       })
       setNewHabitName("")
-      setNewHabitSubCategory("")
-      setShowAddForm(false)
       showSuccessToast("Habit added successfully")
     } catch (err) {
       logger.error(err)
@@ -114,9 +107,9 @@ export function useHabitsPage() {
     }
   }
 
-  const handleUpdateHabit = async (id: string, name: string, category: string, subCategory: string | null): Promise<void> => {
+  const handleUpdateHabit = async (id: string, name: string): Promise<void> => {
     try {
-      await updateHabitMutation.mutateAsync({ id, name, category, subCategory })
+      await updateHabitMutation.mutateAsync({ id, name })
       showSuccessToast("Habit updated successfully")
     } catch (err) {
       logger.error(err)
@@ -182,12 +175,6 @@ export function useHabitsPage() {
     isLogged,
     newHabitName,
     setNewHabitName,
-    newHabitCategory,
-    setNewHabitCategory,
-    newHabitSubCategory,
-    setNewHabitSubCategory,
-    showAddForm,
-    setShowAddForm,
     handleAddHabit,
     handleDeleteHabit,
     handleToggleLog,
