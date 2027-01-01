@@ -17,12 +17,6 @@ export function HabitsView(): React.JSX.Element {
     isLogged,
     newHabitName,
     setNewHabitName,
-    newHabitCategory,
-    setNewHabitCategory,
-    newHabitSubCategory,
-    setNewHabitSubCategory,
-    showAddForm,
-    setShowAddForm,
     handleAddHabit,
     handleDeleteHabit,
     handleToggleLog,
@@ -99,12 +93,6 @@ export function HabitsView(): React.JSX.Element {
         isLogged={isLogged}
         newHabitName={newHabitName}
         setNewHabitName={setNewHabitName}
-        newHabitCategory={newHabitCategory}
-        setNewHabitCategory={setNewHabitCategory}
-        newHabitSubCategory={newHabitSubCategory}
-        setNewHabitSubCategory={setNewHabitSubCategory}
-        showAddForm={showAddForm}
-        setShowAddForm={setShowAddForm}
         handleAddHabit={handleAddHabit}
         handleDeleteHabit={handleDeleteHabit}
         handleToggleLog={handleToggleLog}
