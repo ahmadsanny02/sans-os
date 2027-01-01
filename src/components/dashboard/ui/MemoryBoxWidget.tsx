@@ -5,6 +5,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { Image as ImageIcon, ChevronLeft, ChevronRight } from "lucide-react"
 import { parsePicUrls, isHttpUrl, isOptimizableImage } from "@/lib/utils"
+import { WidgetCardHeader } from "@/components/ui/WidgetCardHeader"
 
 interface MemoryBoxWidgetProps {
   picUrl: string | null | undefined
@@ -43,17 +44,17 @@ export function MemoryBoxWidget({
 
   return (
     <div className="bento-card p-6 space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <ImageIcon className="h-5 w-5 text-primary" />
-          <h3 className="text-lg font-bold text-foreground">Pic of the Day</h3>
-        </div>
-        {images.length > 1 && (
-          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-            {activeIndex + 1} / {images.length}
-          </span>
-        )}
-      </div>
+      <WidgetCardHeader
+        title="Pic of the Day"
+        icon={<ImageIcon className="h-5 w-5 text-primary shrink-0" />}
+        action={
+          images.length > 1 ? (
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+              {activeIndex + 1} / {images.length}
+            </span>
+          ) : undefined
+        }
+      />
 
       <div className="relative rounded-xl border border-border/40 bg-secondary/25 overflow-hidden h-48 flex items-center justify-center shadow-inner p-1 group">
         {isLoading ? (
