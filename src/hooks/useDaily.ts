@@ -19,6 +19,7 @@ export interface Priority {
   completed: boolean
   rolloverCount: number
   link: string | null
+  location?: string | null
   createdAt: string
 }
 
@@ -45,6 +46,7 @@ export interface TimetableBlock {
   subCategory?: string | null
   color: string
   link: string | null
+  location?: string | null
   createdAt: string
   date: string | null
   isTodo: boolean
@@ -60,6 +62,7 @@ export interface CreatePriorityInput {
   text: string
   orderIndex?: number
   link?: string
+  location?: string | null
   category?: string
   subCategory?: string | null
 }
@@ -68,6 +71,7 @@ export interface UpdatePriorityInput {
   id: string
   text?: string
   link?: string
+  location?: string | null
   category?: string
   subCategory?: string | null
   date?: string
@@ -83,6 +87,7 @@ export interface CreateTimetableBlockInput {
   date?: string
   isTodo?: boolean
   link?: string
+  location?: string | null
   subCategory?: string | null
   subSchedules?: Array<{ title: string; startTime?: string; endTime?: string }>
 }
@@ -98,6 +103,7 @@ export interface UpdateTimetableBlockInput {
   date?: string | null
   isTodo?: boolean
   link?: string
+  location?: string | null
   subCategory?: string | null
 }
 
