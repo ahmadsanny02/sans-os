@@ -5,14 +5,10 @@ import { VocabularyLog } from "@/hooks/useLanguage"
 import { motion, AnimatePresence } from "framer-motion"
 import {
   Plus,
-  Trash2,
-  Loader2,
   Search,
   BookOpen,
-  AlertCircle,
   Eye,
   EyeOff,
-  Lightbulb,
   Check,
   CheckCircle2,
   Languages,
@@ -23,14 +19,9 @@ import {
 import { GridCardSkeleton } from "@/components/ui/Skeletons"
 import { StatCard } from "@/components/ui/StatCard"
 import { EmptyState } from "@/components/ui/EmptyState"
-import { Badge } from "@/components/ui/Badge"
 import { ErrorState } from "@/components/ui/ErrorState"
-const capitalizeFirstLetter = (str: string | null | undefined): string => {
-  if (!str) return ""
-  const trimmed = str.trim()
-  if (trimmed.length === 0) return ""
-  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1)
-}
+import { VocabCard } from "./VocabCard"
+import { ExtraVocabRow, VocabAddForm } from "./VocabAddForm"
 
 interface LanguageBoardViewProps {
   vocabList: VocabularyLog[]
@@ -101,18 +92,17 @@ export function LanguageBoardView({
   filteredVocab,
   vocabCreatePending,
   writingCount,
-}: LanguageBoardViewProps) {
+}: LanguageBoardViewProps): React.JSX.Element {
   const [dirFilter, setDirFilter] = useState<"all" | "en-id" | "id-en">("all")
-  const [collapsedLetters, setCollapsedLetters] = useState<Record<string, boolean>>({})
+  const [collapsedLetters, setCollapsedLetters] = useState<
+    Record<string, boolean>
+  >({})
   const [isFilterOpen, setIsFilterOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const [extraRows, setExtraRows] = useState<ExtraVocabRow[]>([])
 
-  // Optional multi-item batch creation state
-  const [extraRows, setExtraRows] = useState<Array<{ id: string; word: string; translation: string }>>([])
-
-  const handleBatchSubmit = async (e: React.FormEvent) => {
+  const handleBatchSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
-
     const primaryWord = word.trim()
     const primaryTrans = translation.trim()
     if (!primaryWord || !primaryTrans) return
@@ -120,33 +110,33 @@ export function LanguageBoardView({
     const saved = await handleAddVocabulary(e, {
       word: primaryWord,
       translation: primaryTrans,
-      extraRows: extraRows,
+      extraRows,
     })
     if (saved) setExtraRows([])
   }
 
-  const toggleLetterCollapse = (key: string) => {
+  const toggleLetterCollapse = (key: string): void => {
     setCollapsedLetters((prev) => ({
       ...prev,
       [key]: !prev[key],
     }))
   }
 
-  // Click outside to close dropdown
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+    function handleClickOutside(event: MouseEvent): void {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
         setIsFilterOpen(false)
       }
     }
-
     document.addEventListener("mousedown", handleClickOutside)
     return () => {
       document.removeEventListener("mousedown", handleClickOutside)
     }
   }, [])
 
-  // Group and sort vocabularies by direction first, then alphabetically
   const vocabByDirection = useMemo(() => {
     const directions = {
       "en-id": [] as VocabularyLog[],
@@ -154,7 +144,9 @@ export function LanguageBoardView({
     }
 
     filteredVocab.forEach((vocab) => {
-      const dir = (vocab.langDirection === "id-en" ? "id-en" : "en-id") as "en-id" | "id-en"
+      const dir = (
+        vocab.langDirection === "id-en" ? "id-en" : "en-id"
+      ) as "en-id" | "id-en"
       directions[dir].push(vocab)
     })
 
@@ -168,9 +160,7 @@ export function LanguageBoardView({
       sorted.forEach((vocab) => {
         const firstLetter = vocab.word.trim().charAt(0).toUpperCase()
         const letter = /^[A-Z]$/i.test(firstLetter) ? firstLetter : "#"
-        if (!groups[letter]) {
-          groups[letter] = []
-        }
+        if (!groups[letter]) groups[letter] = []
         groups[letter].push(vocab)
       })
 
@@ -187,7 +177,6 @@ export function LanguageBoardView({
     }
 
     const result = []
-
     if (dirFilter === "all" || dirFilter === "en-id") {
       result.push({
         direction: "en-id",
@@ -196,7 +185,6 @@ export function LanguageBoardView({
         count: directions["en-id"].length,
       })
     }
-
     if (dirFilter === "all" || dirFilter === "id-en") {
       result.push({
         direction: "id-en",
@@ -205,13 +193,13 @@ export function LanguageBoardView({
         count: directions["id-en"].length,
       })
     }
-
     return result
   }, [filteredVocab, dirFilter])
 
-  const renderedCount = useMemo(() => {
-    return vocabByDirection.reduce((acc, curr) => acc + curr.count, 0)
-  }, [vocabByDirection])
+  const renderedCount = useMemo(
+    () => vocabByDirection.reduce((acc, curr) => acc + curr.count, 0),
+    [vocabByDirection]
+  )
 
   const memorizedTodayCount = useMemo(() => {
     const todayStr = new Date().toDateString()
@@ -226,7 +214,6 @@ export function LanguageBoardView({
 
   return (
     <>
-      {/* 1. Statistics Cards */}
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4 animate-in fade-in duration-200">
         <StatCard
           title="Total Vocabulary"
@@ -243,7 +230,9 @@ export function LanguageBoardView({
           value={
             <>
               {memorizedCount}
-              <span className="text-sm font-bold text-muted-foreground">/ {totalWords}</span>
+              <span className="text-sm font-bold text-muted-foreground">
+                / {totalWords}
+              </span>
             </>
           }
           icon={<CheckCircle2 className="h-6 w-6" />}
@@ -258,7 +247,9 @@ export function LanguageBoardView({
           value={
             <>
               {memorizedTodayCount}
-              <span className="text-sm font-bold text-muted-foreground">/ 50</span>
+              <span className="text-sm font-bold text-muted-foreground">
+                / 50
+              </span>
             </>
           }
           icon={<Target className="h-6 w-6" />}
@@ -283,10 +274,8 @@ export function LanguageBoardView({
         />
       </div>
 
-      {/* 2. Control Bar (Search, Filters, Add Button) */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border/40 pb-5">
         <div className="flex flex-wrap items-center gap-3 flex-1">
-          {/* Search Input */}
           <div className="relative flex-1 min-w-[200px] max-w-md">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <input
@@ -298,13 +287,14 @@ export function LanguageBoardView({
             />
           </div>
 
-          {/* Filter & Actions Dropdown Menu */}
           <div className="relative" ref={dropdownRef}>
             <button
               onClick={() => setIsFilterOpen(!isFilterOpen)}
               type="button"
               className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl border transition-all select-none cursor-pointer ${
-                isFilterOpen || dirFilter !== "all" || memorizedFilter !== "all"
+                isFilterOpen ||
+                dirFilter !== "all" ||
+                memorizedFilter !== "all"
                   ? "bg-primary/10 border-primary/30 text-primary"
                   : "border-border bg-card/60 text-muted-foreground hover:text-foreground hover:bg-secondary/40"
               }`}
@@ -314,12 +304,15 @@ export function LanguageBoardView({
               {(dirFilter !== "all" || memorizedFilter !== "all") && (
                 <span className="h-1.5 w-1.5 rounded-full bg-primary" />
               )}
-              <ChevronDown className={`h-3 w-3 transition-transform duration-200 ${isFilterOpen ? "rotate-180" : ""}`} />
+              <ChevronDown
+                className={`h-3 w-3 transition-transform duration-200 ${
+                  isFilterOpen ? "rotate-180" : ""
+                }`}
+              />
             </button>
 
             {isFilterOpen && (
               <div className="absolute left-0 mt-2 z-50 w-72 rounded-2xl border border-border bg-card/95 p-4 shadow-xl backdrop-blur-xl space-y-4 animate-in fade-in slide-in-from-top-2 duration-150">
-                {/* 1. Language Direction Group */}
                 <div className="space-y-1.5">
                   <span className="text-micro font-extrabold uppercase tracking-wider text-muted-foreground block select-none">
                     Language Direction
@@ -337,20 +330,22 @@ export function LanguageBoardView({
                         type="button"
                         onClick={() => setDirFilter(opt.id)}
                         className={`w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold transition-all hover:bg-secondary/40 text-left cursor-pointer ${
-                          dirFilter === opt.id ? "text-primary bg-primary/10 font-bold" : "text-foreground"
+                          dirFilter === opt.id
+                            ? "text-primary bg-primary/10 font-bold"
+                            : "text-foreground"
                         }`}
                       >
                         <span>{opt.label}</span>
-                        {dirFilter === opt.id && <Check className="h-3.5 w-3.5 text-primary stroke-[3]" />}
+                        {dirFilter === opt.id && (
+                          <Check className="h-3.5 w-3.5 text-primary stroke-[3]" />
+                        )}
                       </button>
                     ))}
                   </div>
                 </div>
 
-                {/* Divider */}
                 <div className="border-t border-border/40" />
 
-                {/* 2. Memorization Status Group */}
                 <div className="space-y-1.5">
                   <span className="text-micro font-extrabold uppercase tracking-wider text-muted-foreground block select-none">
                     Status
@@ -368,20 +363,22 @@ export function LanguageBoardView({
                         type="button"
                         onClick={() => setMemorizedFilter(opt.id)}
                         className={`w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold transition-all hover:bg-secondary/40 text-left cursor-pointer ${
-                          memorizedFilter === opt.id ? "text-primary bg-primary/10 font-bold" : "text-foreground"
+                          memorizedFilter === opt.id
+                            ? "text-primary bg-primary/10 font-bold"
+                            : "text-foreground"
                         }`}
                       >
                         <span>{opt.label}</span>
-                        {memorizedFilter === opt.id && <Check className="h-3.5 w-3.5 text-primary stroke-[3]" />}
+                        {memorizedFilter === opt.id && (
+                          <Check className="h-3.5 w-3.5 text-primary stroke-[3]" />
+                        )}
                       </button>
                     ))}
                   </div>
                 </div>
 
-                {/* Divider */}
                 <div className="border-t border-border/40" />
 
-                {/* 3. Study Assistant Actions Group */}
                 <div className="space-y-1.5">
                   <span className="text-micro font-extrabold uppercase tracking-wider text-muted-foreground block select-none">
                     Study Assistant
@@ -415,6 +412,7 @@ export function LanguageBoardView({
         </div>
 
         <button
+          type="button"
           onClick={() => setShowAddForm(!showAddForm)}
           className="inline-flex items-center gap-1.5 rounded-xl bg-sidebar-primary px-4 py-2.5 text-xs font-semibold text-sidebar-primary-foreground shadow-sm transition-all hover:bg-sidebar-primary/90 hover:scale-[1.02] active:scale-95 self-start md:self-auto cursor-pointer"
         >
@@ -423,186 +421,26 @@ export function LanguageBoardView({
         </button>
       </div>
 
-      {/* 3. Add Vocabulary Form Card */}
       {showAddForm && (
-        <div className="rounded-2xl border border-border bg-card/60 p-5 shadow-sm backdrop-blur-md space-y-4 animate-in slide-in-from-top-4 duration-200">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/40 pb-3">
-            <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5 select-none">
-              <Plus className="h-4.5 w-4.5 text-primary" /> Add New Vocabulary
-            </h3>
-          </div>
-
-          <form onSubmit={handleBatchSubmit} className="space-y-4 pt-2">
-            <div className="space-y-4">
-              {/* Language Direction Toggle */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider select-none">
-                  Language Direction / Arah Bahasa
-                </label>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setLangDirection("en-id")}
-                    className={`flex-1 py-2 px-3 text-xs font-extrabold rounded-xl border transition-all active:scale-[0.99] cursor-pointer ${
-                      langDirection === "en-id"
-                        ? "bg-primary/10 text-primary border-primary/30"
-                        : "border-border text-muted-foreground hover:bg-secondary/40"
-                    }`}
-                  >
-                    English ➔ Indonesian (EN ➔ ID)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLangDirection("id-en")}
-                    className={`flex-1 py-2 px-3 text-xs font-extrabold rounded-xl border transition-all active:scale-[0.99] cursor-pointer ${
-                      langDirection === "id-en"
-                        ? "bg-primary/10 text-primary border-primary/30"
-                        : "border-border text-muted-foreground hover:bg-secondary/40"
-                    }`}
-                  >
-                    Indonesian ➔ English (ID ➔ EN)
-                  </button>
-                </div>
-              </div>
-
-              {/* Primary Input Row */}
-              <div className="grid gap-4 sm:grid-cols-2">
-                {/* Word Input */}
-                <div className="space-y-1.5">
-                  <label htmlFor="vocabWord" className="text-xs font-bold text-muted-foreground">
-                    {langDirection === "id-en" ? "Word (Indonesian) *" : "Word (English) *"}
-                  </label>
-                  <input
-                    id="vocabWord"
-                    type="text"
-                    required
-                    value={word}
-                    onChange={(e) => setWord(e.target.value)}
-                    placeholder={langDirection === "id-en" ? "e.g. Belajar" : "e.g. Ephemeral"}
-                    className="w-full rounded-xl border border-border bg-background/50 px-3.5 py-2.5 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20 shadow-sm"
-                  />
-                </div>
-
-                {/* Translation */}
-                <div className="space-y-1.5">
-                  <label htmlFor="vocabTrans" className="text-xs font-bold text-muted-foreground">
-                    {langDirection === "id-en" ? "Translation (English) *" : "Translation (Indonesian) *"}
-                  </label>
-                  <input
-                    id="vocabTrans"
-                    type="text"
-                    required
-                    value={translation}
-                    onChange={(e) => setTranslation(e.target.value)}
-                    placeholder={langDirection === "id-en" ? "e.g. Study, learn" : "e.g. Temporary, brief"}
-                    className="w-full rounded-xl border border-border bg-background/50 px-3.5 py-2.5 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20 shadow-sm"
-                  />
-                </div>
-              </div>
-
-              {/* Extra Vocabulary Rows (Optional Multi-Item Batch Creation) */}
-              {extraRows.map((row, idx) => (
-                <div key={row.id} className="grid gap-4 sm:grid-cols-2 pt-3 border-t border-dashed border-border/40 relative">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-muted-foreground">
-                      Word #{idx + 2} *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={row.word}
-                      onChange={(e) => {
-                        const updated = [...extraRows]
-                        updated[idx] = { ...updated[idx], word: e.target.value }
-                        setExtraRows(updated)
-                      }}
-                      placeholder="Word..."
-                      className="w-full rounded-xl border border-border bg-background/50 px-3.5 py-2.5 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20 shadow-sm"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-muted-foreground">
-                      Translation #{idx + 2} *
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        required
-                        value={row.translation}
-                        onChange={(e) => {
-                          const updated = [...extraRows]
-                          updated[idx] = { ...updated[idx], translation: e.target.value }
-                          setExtraRows(updated)
-                        }}
-                        placeholder="Translation..."
-                        className="w-full rounded-xl border border-border bg-background/50 px-3.5 py-2.5 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20 shadow-sm"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setExtraRows(extraRows.filter((r) => r.id !== row.id))
-                        }}
-                        className="p-2.5 rounded-xl border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 transition-all shrink-0 cursor-pointer"
-                        title="Remove item"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-
-              {/* + Add Another Word Button */}
-              <div className="pt-1">
-                <button
-                  type="button"
-                  onClick={() => setExtraRows([...extraRows, { id: Math.random().toString(), word: "", translation: "" }])}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:text-primary/80 transition-colors py-1 cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>+ Add Another Word</span>
-                </button>
-              </div>
-            </div>
-
-            {formError && (
-              <p className="text-xs text-destructive flex items-center gap-1 font-semibold animate-in slide-in-from-top-1">
-                <AlertCircle className="h-3.5 w-3.5" />
-                {formError}
-              </p>
-            )}
-
-            <div className="flex justify-end gap-2 border-t border-border/40 pt-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAddForm(false)
-                  setExtraRows([])
-                }}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-secondary/30 px-4 py-2.5 text-xs font-semibold text-muted-foreground shadow-sm transition-all hover:bg-secondary/60 hover:text-foreground hover:scale-[1.02] active:scale-95 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={vocabCreatePending}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-sidebar-primary px-4 py-2.5 text-xs font-semibold text-sidebar-primary-foreground shadow-sm transition-all hover:bg-sidebar-primary/90 hover:scale-[1.02] active:scale-95 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
-              >
-                {vocabCreatePending ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : extraRows.length > 0 ? (
-                  `Save ${extraRows.length + 1} Words`
-                ) : (
-                  "Save Word"
-                )}
-              </button>
-            </div>
-          </form>
-        </div>
+        <VocabAddForm
+          word={word}
+          setWord={setWord}
+          translation={translation}
+          setTranslation={setTranslation}
+          langDirection={langDirection}
+          setLangDirection={setLangDirection}
+          formError={formError}
+          extraRows={extraRows}
+          setExtraRows={setExtraRows}
+          vocabCreatePending={vocabCreatePending}
+          onSubmit={handleBatchSubmit}
+          onCancel={() => {
+            setShowAddForm(false)
+            setExtraRows([])
+          }}
+        />
       )}
 
-      {/* 4. Vocabulary Cards Grid */}
       {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 3 }).map((_, idx) => (
@@ -614,7 +452,7 @@ export function LanguageBoardView({
       ) : filteredVocab.length === 0 || renderedCount === 0 ? (
         <EmptyState
           title="No vocabulary matches the search filters."
-          description="Click &quot;Add Vocabulary&quot; to record new words."
+          description='Click "Add Vocabulary" to record new words.'
         />
       ) : (
         <div className="space-y-12 animate-in fade-in duration-250">
@@ -623,9 +461,12 @@ export function LanguageBoardView({
 
             return (
               <div key={direction} className="space-y-6">
-                {/* Section Title Header */}
                 <div className="flex items-center gap-2 border-b border-border/40 pb-3">
-                  <div className={`h-2.5 w-2.5 rounded-full ${direction === "id-en" ? "bg-amber-500" : "bg-blue-500"}`} />
+                  <div
+                    className={`h-2.5 w-2.5 rounded-full ${
+                      direction === "id-en" ? "bg-amber-500" : "bg-blue-500"
+                    }`}
+                  />
                   <h3 className="text-sm font-bold text-foreground tracking-wide uppercase select-none">
                     {label}
                   </h3>
@@ -634,7 +475,6 @@ export function LanguageBoardView({
                   </span>
                 </div>
 
-                {/* Alphabet Groups */}
                 <div className="space-y-8">
                   {grouped.map(({ letter, words }) => {
                     const groupKey = `${direction}-${letter}`
@@ -642,7 +482,6 @@ export function LanguageBoardView({
 
                     return (
                       <div key={letter} className="space-y-3">
-                        {/* Collapsible Group Header / Separator */}
                         <button
                           type="button"
                           onClick={() => toggleLetterCollapse(groupKey)}
@@ -653,7 +492,8 @@ export function LanguageBoardView({
                               {letter}
                             </div>
                             <span className="text-xs font-bold text-muted-foreground">
-                              {words.length} {words.length === 1 ? "Word" : "Words"} logged
+                              {words.length}{" "}
+                              {words.length === 1 ? "Word" : "Words"} logged
                             </span>
                           </div>
                           <ChevronDown
@@ -663,7 +503,6 @@ export function LanguageBoardView({
                           />
                         </button>
 
-                        {/* Collapsible Group Border Container */}
                         <AnimatePresence initial={false}>
                           {!isCollapsed && (
                             <motion.div
@@ -675,20 +514,22 @@ export function LanguageBoardView({
                             >
                               <div className="rounded-2xl border border-border bg-card/10 dark:bg-card/5 p-5 shadow-sm mt-1">
                                 <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                                  {words.map((vocab) => {
-                                    const isRevealed = !!revealedTranslationIds[vocab.id]
-
-                                    return (
-                                      <VocabCard
-                                        key={vocab.id}
-                                        vocab={vocab}
-                                        isRevealed={isRevealed}
-                                        handleToggleMemorized={handleToggleMemorized}
-                                        handleDeleteVocabulary={handleDeleteVocabulary}
-                                        toggleRevealTranslation={toggleRevealTranslation}
-                                      />
-                                    )
-                                  })}
+                                  {words.map((vocab) => (
+                                    <VocabCard
+                                      key={vocab.id}
+                                      vocab={vocab}
+                                      isRevealed={
+                                        Boolean(revealedTranslationIds[vocab.id])
+                                      }
+                                      onToggleMemorized={handleToggleMemorized}
+                                      onDeleteVocabulary={
+                                        handleDeleteVocabulary
+                                      }
+                                      onToggleRevealTranslation={
+                                        toggleRevealTranslation
+                                      }
+                                    />
+                                  ))}
                                 </div>
                               </div>
                             </motion.div>
@@ -706,119 +547,3 @@ export function LanguageBoardView({
     </>
   )
 }
-
-interface VocabCardProps {
-  vocab: VocabularyLog
-  isRevealed: boolean
-  handleToggleMemorized: (id: string, currentMemorized: boolean) => void
-  handleDeleteVocabulary: (id: string, wordStr: string) => Promise<void>
-  toggleRevealTranslation: (id: string) => void
-}
-
-const VocabCard = React.memo(function VocabCard({
-  vocab,
-  isRevealed,
-  handleToggleMemorized,
-  handleDeleteVocabulary,
-  toggleRevealTranslation,
-}: VocabCardProps) {
-  // Split translation by comma or semicolon to render as clean chips
-  const meanings = vocab.translation
-    .split(/[,;]/)
-    .map((t) => t.trim())
-    .filter(Boolean)
-
-  return (
-    <div
-      className={`group relative rounded-2xl border p-5 shadow-sm transition-all duration-300 flex flex-col justify-between backdrop-blur-md ${
-        vocab.memorized
-          ? "border-border/40 bg-secondary/10 dark:bg-card/5 opacity-75"
-          : "border-border bg-card/45 dark:bg-card/15 hover:border-primary/40 hover:shadow-md hover:shadow-primary/5 hover:translate-y-[-2px]"
-      }`}
-    >
-      {/* Header row */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2 border-b border-border/40 pb-2.5">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <Badge variant="primary">VOCAB</Badge>
-          </div>
-          <div className="flex items-center gap-2">
-            {/* Memorized Checklist Toggle */}
-            <button
-              onClick={() => handleToggleMemorized(vocab.id, vocab.memorized)}
-              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-xl border transition-all active:scale-95 cursor-pointer ${
-                vocab.memorized
-                  ? "bg-primary border-primary text-primary-foreground shadow-glow"
-                  : "border-border/80 hover:border-primary/50 hover:bg-primary/10 bg-card"
-              }`}
-              aria-label="Toggle word memorized"
-              title={
-                vocab.memorized
-                  ? "Mark as learning"
-                  : "Mark as memorized"
-              }
-            >
-              {vocab.memorized && <Check className="h-3.5 w-3.5 stroke-[3]" />}
-            </button>
-
-            <button
-              onClick={() => handleDeleteVocabulary(vocab.id, vocab.word)}
-              className="opacity-100 sm:[@media(hover:hover)]:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all shrink-0 cursor-pointer"
-              aria-label={`Delete word ${vocab.word}`}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Word */}
-        <div className="space-y-2 mt-3.5 flex-1">
-          <h4
-            className={`text-2xl font-black tracking-tight text-foreground leading-none ${
-              vocab.memorized ? "text-muted-foreground" : ""
-            }`}
-          >
-            {capitalizeFirstLetter(vocab.word)}
-          </h4>
-        </div>
-
-        {/* Translation review block */}
-        <div className="my-4.5">
-          <div className="text-xs font-extrabold uppercase tracking-widest text-muted-foreground mb-2 select-none flex items-center justify-between">
-            <span className="flex items-center gap-1">
-              <Lightbulb className="h-3 w-3 text-primary" /> Translation
-            </span>
-          </div>
-
-          <div
-            onClick={() => toggleRevealTranslation(vocab.id)}
-            className={`relative min-h-[56px] flex flex-col items-center justify-center rounded-xl border-2 border-dashed transition-all p-3.5 cursor-pointer select-none ${
-              isRevealed
-                ? "bg-secondary/20 dark:bg-background/20 border-border/50 text-foreground"
-                : "bg-primary/5 hover:bg-primary/10 border-primary/20 hover:border-primary/45 text-primary hover:scale-[1.01] active:scale-95 shadow-sm"
-            }`}
-          >
-            {isRevealed ? (
-              <div className="w-full space-y-2.5">
-                <div className="flex flex-wrap gap-1.5 justify-center w-full">
-                  {meanings.map((meaning, idx) => (
-                    <span
-                      key={idx}
-                      className="px-2.5 py-1.5 text-xs font-bold rounded-xl border bg-card/65 text-foreground border-border/60 shadow-sm transition-all hover:bg-card hover:scale-[1.02]"
-                    >
-                      {capitalizeFirstLetter(meaning)}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider transition-colors">
-                <Eye className="h-4 w-4 stroke-[2.5]" /> Click to reveal
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-})
