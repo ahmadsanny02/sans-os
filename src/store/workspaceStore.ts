@@ -71,7 +71,12 @@ export const useWorkspaceStore = create<WorkspaceState>()(
     {
       name: "sans-os-workspace",
       skipHydration: true,
-      partialize: (state) => ({ userConfig: state.userConfig, sidebarOpen: state.sidebarOpen }),
+      partialize: (state) => ({
+        userConfig: state.userConfig,
+        sidebarOpen: state.sidebarOpen,
+        activeDate: state.activeDate,
+        realTodayDate: state.realTodayDate,
+      }),
     }
   )
 )
