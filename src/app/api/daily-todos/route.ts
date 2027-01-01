@@ -49,7 +49,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
 
     const body = await request.json()
-    const { date, text, link, category, subCategory } = body
+    const { date, text, link, location, category, subCategory } = body
 
     if (!date || !text) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
@@ -69,6 +69,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         category: category || "General",
         subCategory: subCategory || null,
         link: link || null,
+        location: location || null,
       })
       .returning()
 
@@ -90,7 +91,7 @@ export async function PATCH(request: Request): Promise<NextResponse> {
     }
 
     const body = await request.json()
-    const { id, completed, text, link, category, subCategory } = body
+    const { id, completed, text, link, location, category, subCategory } = body
 
     if (!id) {
       return NextResponse.json({ error: "Missing todo ID" }, { status: 400 })
@@ -111,6 +112,9 @@ export async function PATCH(request: Request): Promise<NextResponse> {
     }
     if (link !== undefined) {
       updateData.link = link || null
+    }
+    if (location !== undefined) {
+      updateData.location = location || null
     }
 
     const [updatedTodo] = await db
