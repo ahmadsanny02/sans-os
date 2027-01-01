@@ -94,6 +94,7 @@ export async function pushTimetableBlockToGoogle(
     category?: string | null
     subCategory?: string | null
     link?: string | null
+    location?: string | null
     googleEventId?: string | null
     googleCalendarId?: string | null
   }
@@ -116,6 +117,7 @@ export async function pushTimetableBlockToGoogle(
         category: block.category,
         subCategory: block.subCategory,
         link: block.link,
+        location: block.location,
       },
       conn.timeZone
     )
@@ -264,6 +266,7 @@ export async function syncGoogleCalendar(userId: string): Promise<GoogleSyncSumm
           dayOfWeek: parsed.dayOfWeek,
           startTime: parsed.startTime,
           endTime: parsed.endTime,
+          location: event.location || existing.location || null,
           googleEtag: event.etag || null,
           googleCalendarId: conn.calendarId,
         })
@@ -281,6 +284,7 @@ export async function syncGoogleCalendar(userId: string): Promise<GoogleSyncSumm
         date: parsed.date,
         isTodo: false,
         link: event.htmlLink || null,
+        location: event.location || null,
         googleEventId: event.id,
         googleCalendarId: conn.calendarId,
         googleEtag: event.etag || null,
