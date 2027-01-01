@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from "react"
+import React, { useEffect, useState } from "react"
 import { VocabularyLog, WritingLog, GroupedWritingLog, Formula } from "@/hooks/useLanguage"
 import {
   Plus,
@@ -12,6 +12,9 @@ import {
   BookOpen,
 } from "lucide-react"
 import { GridCardSkeleton } from "@/components/ui/Skeletons"
+import { SearchableFormulaPicker } from "./SearchableFormulaPicker"
+import { SearchableVocabPicker } from "./SearchableVocabPicker"
+import { WritingHistoryList } from "./WritingHistoryList"
 
 interface WritingPracticeViewProps {
   showWritingForm: boolean
@@ -135,9 +138,6 @@ export function WritingPracticeView({
   writingCreatePending,
   writingDeletePending,
 }: WritingPracticeViewProps) {
-  const dropdownRef = useRef<HTMLDivElement>(null)
-  const formulaDropdownRef = useRef<HTMLDivElement>(null)
-
   const [localFreeEnglish, setLocalFreeEnglish] = useState("")
   const [localFreeTranslation, setLocalFreeTranslation] = useState("")
   const [localVocabEngPos, setLocalVocabEngPos] = useState("")
@@ -201,20 +201,6 @@ export function WritingPracticeView({
     })
     setExtraWritingRows([])
   }
-
-  // Close dropdown on outside click
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setShowVocabDropdown(false)
-      }
-      if (formulaDropdownRef.current && !formulaDropdownRef.current.contains(event.target as Node)) {
-        setShowWritingFormulaDropdown(false)
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside)
-    return () => document.removeEventListener("mousedown", handleClickOutside)
-  }, [setShowVocabDropdown, setShowWritingFormulaDropdown])
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -346,208 +332,58 @@ export function WritingPracticeView({
           </div>
 
           <form onSubmit={handleWritingBatchSubmit} className="space-y-4">
-            {/* Conditional Fields for Formula-Based Practice */}
             {practiceMode === "formula" && (
               <div className="space-y-4 border-b border-border/40 pb-4 animate-in fade-in duration-200">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  {/* Searchable autocomplete select formula */}
-                  <div className="space-y-1.5 relative" ref={formulaDropdownRef}>
-                    <label className="text-xs font-bold text-muted-foreground">
-                      Search & Select Formula *
-                    </label>
-                    {filteredWritingFormulaList.length === 0 && searchWritingFormulaQuery === "" ? (
-                      <div className="text-xs border border-destructive/25 bg-destructive/5 text-destructive rounded-xl p-2.5 flex items-center gap-1.5">
-                        <AlertCircle className="h-4 w-4 shrink-0" />
-                        No formulas found. Add formulas in the Formula List tab first.
-                      </div>
-                    ) : (
-                      <>
-                        <div className="relative">
-                          <input
-                            type="text"
-                            value={searchWritingFormulaQuery}
-                            onFocus={() => setShowWritingFormulaDropdown(true)}
-                            onChange={(e) => {
-                              setSearchWritingFormulaQuery(e.target.value)
-                              setSelectedWritingFormulaId("") // Clear selection while typing
-                              setShowWritingFormulaDropdown(true)
-                            }}
-                            placeholder="Search registered formulas..."
-                            className="w-full rounded-xl border border-border/60 bg-background px-3 py-1.5 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10"
-                          />
-                          {selectedWritingFormulaId && (
-                            <span 
-                              className="absolute right-3 top-1/2 -translate-y-1/2 flex h-2 w-2 rounded-full bg-primary animate-pulse" 
-                              title="Formula Selected" 
-                            />
-                          )}
-                        </div>
+                  <SearchableFormulaPicker
+                    query={searchWritingFormulaQuery}
+                    onQueryChange={setSearchWritingFormulaQuery}
+                    selectedId={selectedWritingFormulaId}
+                    onSelect={(f) => {
+                      setSelectedWritingFormulaId(f.id)
+                      setSearchWritingFormulaQuery(`${f.name} (${f.formula})`)
+                    }}
+                    onClearSelection={() => setSelectedWritingFormulaId("")}
+                    isOpen={showWritingFormulaDropdown}
+                    setIsOpen={setShowWritingFormulaDropdown}
+                    formulas={filteredWritingFormulaList}
+                  />
 
-                        {showWritingFormulaDropdown && (
-                          <div className="absolute z-30 w-full mt-1.5 max-h-48 overflow-y-auto rounded-xl border border-border/40 bg-popover text-popover-foreground shadow-md outline-none animate-in fade-in slide-in-from-top-1 duration-150">
-                            {filteredWritingFormulaList.length === 0 ? (
-                              <div className="px-3 py-2 text-xs text-muted-foreground">
-                                No matching formulas found
-                              </div>
-                            ) : (
-                              filteredWritingFormulaList.map((f) => (
-                                <button
-                                  key={f.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedWritingFormulaId(f.id)
-                                    setSearchWritingFormulaQuery(`${f.name} (${f.formula})`)
-                                    setShowWritingFormulaDropdown(false)
-                                  }}
-                                  className={`w-full text-left px-3 py-1.5 text-xs hover:bg-accent hover:text-accent-foreground transition-colors flex items-center justify-between cursor-pointer ${
-                                    selectedWritingFormulaId === f.id ? "bg-accent/40 font-bold" : ""
-                                  }`}
-                                >
-                                  <span className="font-semibold">{f.name}</span>
-                                  <span className="text-xs text-muted-foreground italic font-mono max-w-[120px] truncate">
-                                    {f.formula}
-                                  </span>
-                                </button>
-                              ))
-                            )}
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
-
-                  {/* Optional Vocab Selector */}
-                  <div className="space-y-1.5 relative" ref={dropdownRef}>
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-bold text-muted-foreground">
-                        Select Word (Optional)
-                      </label>
-                      {selectedVocabId && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedVocabId("")
-                            setSearchVocabQuery("")
-                          }}
-                          className="text-xs text-destructive hover:underline font-semibold cursor-pointer"
-                        >
-                          Clear Selection
-                        </button>
-                      )}
-                    </div>
-                    {vocabList.length === 0 ? (
-                      <div className="text-xs border border-border/40 bg-muted/20 text-muted-foreground rounded-xl p-2.5 flex items-center gap-1.5">
-                        <AlertCircle className="h-4 w-4 shrink-0" />
-                        No vocabulary found. You can still save practice with just the formula.
-                      </div>
-                    ) : (
-                      <>
-                        <div className="relative">
-                          <input
-                            type="text"
-                            value={searchVocabQuery}
-                            onFocus={() => setShowVocabDropdown(true)}
-                            onChange={(e) => {
-                              setSearchVocabQuery(e.target.value)
-                              setSelectedVocabId("") // Clear selection while typing
-                              setShowVocabDropdown(true)
-                            }}
-                            placeholder="Type to filter vocabulary..."
-                            className="w-full rounded-xl border border-border/60 bg-background px-3 py-1.5 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10"
-                          />
-                          {selectedVocabId && (
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" title="Word Linked" />
-                          )}
-                        </div>
-
-                        {showVocabDropdown && (
-                          <div className="absolute z-30 w-full mt-1.5 max-h-48 overflow-y-auto rounded-xl border border-border/40 bg-popover text-popover-foreground shadow-md outline-none animate-in fade-in slide-in-from-top-1 duration-150">
-                            {filteredVocabList.length === 0 ? (
-                              <div className="px-3 py-2 text-xs text-muted-foreground">
-                                No matching vocabulary found
-                              </div>
-                            ) : (
-                              filteredVocabList.map((v) => (
-                                <button
-                                  key={v.id}
-                                  type="button"
-                                  onClick={() => handleSelectVocab(v.id, v.word)}
-                                  className={`w-full text-left px-3 py-1.5 text-xs hover:bg-accent hover:text-accent-foreground transition-colors flex items-center justify-between cursor-pointer ${
-                                    selectedVocabId === v.id ? "bg-accent/40 font-bold" : ""
-                                  }`}
-                                >
-                                  <span>{v.word}</span>
-                                  <span className="text-xs text-muted-foreground italic max-w-[120px] truncate">{v.translation}</span>
-                                </button>
-                              ))
-                            )}
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
+                  <SearchableVocabPicker
+                    label="Select Word (Optional)"
+                    optional={true}
+                    emptyMessage="No vocabulary found. You can still save practice with just the formula."
+                    query={searchVocabQuery}
+                    onQueryChange={setSearchVocabQuery}
+                    selectedId={selectedVocabId}
+                    onSelect={handleSelectVocab}
+                    onClearSelection={() => setSelectedVocabId("")}
+                    isOpen={showVocabDropdown}
+                    setIsOpen={setShowVocabDropdown}
+                    totalVocabCount={vocabList.length}
+                    filteredVocabList={filteredVocabList}
+                  />
                 </div>
               </div>
             )}
 
-            {/* Conditional Fields for Vocabulary Practice */}
             {practiceMode === "vocab" && (
               <div className="space-y-4 border-b border-border/40 pb-4 animate-in fade-in duration-200">
-                {/* Searchable autocomplete select */}
-                <div className="space-y-1.5 relative max-w-md" ref={dropdownRef}>
-                  <label className="text-xs font-bold text-muted-foreground">
-                    Search & Select Word *
-                  </label>
-                  {vocabList.length === 0 ? (
-                    <div className="text-xs border border-destructive/25 bg-destructive/5 text-destructive rounded-xl p-2.5 flex items-center gap-1.5">
-                      <AlertCircle className="h-4 w-4 shrink-0" />
-                      No vocabulary found. Add vocabulary in the first tab first.
-                    </div>
-                  ) : (
-                    <>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          value={searchVocabQuery}
-                          onFocus={() => setShowVocabDropdown(true)}
-                          onChange={(e) => {
-                            setSearchVocabQuery(e.target.value)
-                            setSelectedVocabId("") // Clear selection while typing
-                            setShowVocabDropdown(true)
-                          }}
-                          placeholder="Type to search vocabulary..."
-                          className="w-full rounded-xl border border-border/60 bg-background px-3 py-1.5 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10"
-                        />
-                        {selectedVocabId && (
-                          <span className="absolute right-3 top-1/2 -translate-y-1/2 flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" title="Valid Word Selected" />
-                        )}
-                      </div>
-
-                      {showVocabDropdown && (
-                        <div className="absolute z-30 w-full mt-1.5 max-h-48 overflow-y-auto rounded-xl border border-border/40 bg-popover text-popover-foreground shadow-md outline-none animate-in fade-in slide-in-from-top-1 duration-150">
-                          {filteredVocabList.length === 0 ? (
-                            <div className="px-3 py-2 text-xs text-muted-foreground">
-                              No matching vocabulary found
-                            </div>
-                          ) : (
-                            filteredVocabList.map((v) => (
-                              <button
-                                key={v.id}
-                                type="button"
-                                onClick={() => handleSelectVocab(v.id, v.word)}
-                                className={`w-full text-left px-3 py-1.5 text-xs hover:bg-accent hover:text-accent-foreground transition-colors flex items-center justify-between cursor-pointer ${
-                                  selectedVocabId === v.id ? "bg-accent/40 font-bold" : ""
-                                }`}
-                              >
-                                <span>{v.word}</span>
-                                <span className="text-xs text-muted-foreground italic max-w-[120px] truncate">{v.translation}</span>
-                              </button>
-                            ))
-                          )}
-                        </div>
-                      )}
-                    </>
-                  )}
+                <div className="max-w-md">
+                  <SearchableVocabPicker
+                    label="Search & Select Word *"
+                    optional={false}
+                    emptyMessage="No vocabulary found. Add vocabulary in the first tab first."
+                    query={searchVocabQuery}
+                    onQueryChange={setSearchVocabQuery}
+                    selectedId={selectedVocabId}
+                    onSelect={handleSelectVocab}
+                    onClearSelection={() => setSelectedVocabId("")}
+                    isOpen={showVocabDropdown}
+                    setIsOpen={setShowVocabDropdown}
+                    totalVocabCount={vocabList.length}
+                    filteredVocabList={filteredVocabList}
+                  />
                 </div>
               </div>
             )}
@@ -1014,274 +850,16 @@ export function WritingPracticeView({
             <AlertCircle className="h-6 w-6" />
             <span>Error loading writing logs. Please check database.</span>
           </div>
-        ) : activeHistoryTab === "vocab" ? (
-          // ==================== VOCAB-BASED HISTORY (GROUPED CARDS) ====================
-          filteredGroupedHistory.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border/40 py-16 text-center text-sm text-muted-foreground bg-card/10 select-none animate-in fade-in duration-200">
-              {searchQueryWriting
-                ? "No sentences match your search query."
-                : "No vocab-based sentences recorded yet. Click 'Add Writing' to practice!"}
-            </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 animate-in fade-in duration-300">
-              {filteredGroupedHistory.map((group) => {
-                return (
-                  <div
-                    key={group.id}
-                    className="group relative rounded-xl border border-border/60 bg-card/40 dark:bg-card/15 p-4 shadow-sm hover:border-primary/30 hover:bg-card/75 transition-all duration-300 flex flex-col justify-between"
-                  >
-                    <div className="space-y-4">
-                      {/* Top Row: Vocab Word & Delete */}
-                      <div className="flex items-center justify-between gap-2 border-b border-border/30 pb-2 mb-1">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-micro font-extrabold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 shadow-sm">
-                          Word: {group.vocabWord}
-                        </span>
-
-                        <button
-                          onClick={() => handleDeleteWriting(group.allIds.join(","))}
-                          disabled={writingDeletePending}
-                          className="opacity-100 sm:[@media(hover:hover)]:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all shrink-0 cursor-pointer"
-                          aria-label="Delete sentence group"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-
-                      {/* Positive Section */}
-                      {group.positive && (
-                        <div className="space-y-1">
-                          <div className="flex items-center">
-                            <span className="px-2 py-1 rounded-xl text-micro font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border border-emerald-500/20">
-                              Positive
-                            </span>
-                          </div>
-                          <p className="text-sm font-semibold tracking-tight text-foreground leading-relaxed">
-                            {group.positive.englishSentence}
-                          </p>
-                          <div className="text-xs text-muted-foreground/80 leading-relaxed italic space-y-0.5 pl-2 border-l border-emerald-500/30">
-                            <p className="font-semibold text-muted-foreground/90">{group.positive.indonesianTranslation}</p>
-                            {group.positive.autoTranslation && (
-                              <p className="text-muted-foreground/50 text-xs not-italic">Google: {group.positive.autoTranslation}</p>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Negative Section */}
-                      {group.negative && (
-                        <div className="space-y-1">
-                          <div className="flex items-center">
-                            <span className="px-2 py-1 rounded-xl text-micro font-black uppercase tracking-wider bg-rose-500/10 text-rose-500 dark:text-rose-400 border border-rose-500/20">
-                              Negative
-                            </span>
-                          </div>
-                          <p className="text-sm font-semibold tracking-tight text-foreground leading-relaxed">
-                            {group.negative.englishSentence}
-                          </p>
-                          <div className="text-xs text-muted-foreground/80 leading-relaxed italic space-y-0.5 pl-2 border-l border-rose-500/30">
-                            <p className="font-semibold text-muted-foreground/90">{group.negative.indonesianTranslation}</p>
-                            {group.negative.autoTranslation && (
-                              <p className="text-muted-foreground/50 text-xs not-italic">Google: {group.negative.autoTranslation}</p>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Interrogative Section */}
-                      {group.interrogative && (
-                        <div className="space-y-1">
-                          <div className="flex items-center">
-                            <span className="px-2 py-1 rounded-xl text-micro font-black uppercase tracking-wider bg-primary/10 text-primary dark:text-primary border border-primary/20">
-                              Interrogative
-                            </span>
-                          </div>
-                          <p className="text-sm font-semibold tracking-tight text-foreground leading-relaxed">
-                            {group.interrogative.englishSentence}
-                          </p>
-                          <div className="text-xs text-muted-foreground/80 leading-relaxed italic space-y-0.5 pl-2 border-l border-primary/30">
-                            <p className="font-semibold text-muted-foreground/90">{group.interrogative.indonesianTranslation}</p>
-                            {group.interrogative.autoTranslation && (
-                              <p className="text-muted-foreground/50 text-xs not-italic">Google: {group.interrogative.autoTranslation}</p>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Metadata Footer */}
-                    <div className="mt-3.5 text-micro font-semibold text-muted-foreground/60 text-right border-t border-border/20 pt-2 animate-in fade-in duration-200">
-                      {new Date(group.createdAt).toLocaleDateString("en-US", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )
-        ) : activeHistoryTab === "formula" ? (
-          // ==================== FORMULA-BASED HISTORY (SINGLE CARD PER SENTENCE) ====================
-          filteredFormulaHistory.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border/40 py-16 text-center text-sm text-muted-foreground bg-card/10 select-none animate-in fade-in duration-200">
-              {searchQueryWriting
-                ? "No sentences match your search query."
-                : "No formula-based sentences recorded yet. Click 'Add Writing' to practice!"}
-            </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 animate-in fade-in duration-300">
-              {filteredFormulaHistory.map((log) => {
-                return (
-                  <div
-                    key={log.id}
-                    className="group relative rounded-xl border border-border/60 bg-card/40 dark:bg-card/15 p-4 shadow-sm hover:border-primary/30 hover:bg-card/75 transition-all duration-300 flex flex-col justify-between"
-                  >
-                    <div className="space-y-2">
-                      {/* Top Badges Row */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/30 pb-2 mb-2">
-                        <div className="flex flex-wrap gap-1.5 items-center">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-micro font-extrabold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 shadow-sm">
-                            Formula: {log.formula}
-                          </span>
-                          {log.vocabWord && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-micro font-extrabold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 shadow-sm">
-                              Word: {log.vocabWord}
-                            </span>
-                          )}
-                        </div>
-
-                        <button
-                          onClick={() => handleDeleteWriting(log.id)}
-                          disabled={writingDeletePending}
-                          className="opacity-100 sm:[@media(hover:hover)]:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all shrink-0 cursor-pointer"
-                          aria-label="Delete sentence log"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-
-                      {/* English Sentence */}
-                      <p className="text-sm font-semibold tracking-tight text-foreground leading-relaxed">
-                        {log.englishSentence}
-                      </p>
-
-                      {/* Indonesian translation */}
-                      <div className="pt-1.5 border-t border-dashed border-border/30 mt-2 space-y-2">
-                        <div>
-                          <span className="text-micro font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
-                            Translation
-                          </span>
-                          <p className="text-xs text-muted-foreground leading-relaxed italic font-semibold">
-                            {log.indonesianTranslation}
-                          </p>
-                        </div>
-                        {log.autoTranslation && (
-                          <div className="border-t border-dotted border-border/40 pt-1">
-                            <span className="text-micro font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
-                              Google Translation
-                            </span>
-                            <p className="text-xs text-muted-foreground/80 leading-relaxed italic">
-                              {log.autoTranslation}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Metadata Footer */}
-                    <div className="mt-3 text-micro font-semibold text-muted-foreground/60 text-right">
-                      {new Date(log.createdAt).toLocaleDateString("en-US", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )
         ) : (
-          // ==================== FREE WRITING HISTORY ====================
-          filteredFreeHistory.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border/40 py-16 text-center text-sm text-muted-foreground bg-card/10 select-none animate-in fade-in duration-200">
-              {searchQueryWriting
-                ? "No sentences match your search query."
-                : "No free writing logs recorded yet. Click 'Add Writing' to practice!"}
-            </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 animate-in fade-in duration-300">
-              {filteredFreeHistory.map((log) => {
-                return (
-                  <div
-                    key={log.id}
-                    className="group relative rounded-xl border border-border/60 bg-card/40 dark:bg-card/15 p-4 shadow-sm hover:border-primary/30 hover:bg-card/75 transition-all duration-300 flex flex-col justify-between"
-                  >
-                    <div className="space-y-2">
-                      {/* Top Badges Row */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/30 pb-2 mb-2">
-                        <span className="px-2 py-1 rounded-xl text-micro font-extrabold uppercase tracking-wider bg-secondary/40 text-muted-foreground border border-border/55">
-                          Free Writing
-                        </span>
-
-                        <button
-                          onClick={() => handleDeleteWriting(log.id)}
-                          disabled={writingDeletePending}
-                          className="opacity-100 sm:[@media(hover:hover)]:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all shrink-0 cursor-pointer"
-                          aria-label="Delete sentence log"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-
-                      {/* English Sentence */}
-                      <p className="text-sm font-semibold tracking-tight text-foreground leading-relaxed">
-                        {log.englishSentence}
-                      </p>
-
-                      {/* Indonesian translation */}
-                      <div className="pt-1.5 border-t border-dashed border-border/30 mt-2 space-y-2">
-                        <div>
-                          <span className="text-micro font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
-                            Manual Translation
-                          </span>
-                          <p className="text-xs text-muted-foreground leading-relaxed italic font-semibold">
-                            {log.indonesianTranslation}
-                          </p>
-                        </div>
-                        {log.autoTranslation && (
-                          <div className="border-t border-dotted border-border/40 pt-1">
-                            <span className="text-micro font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
-                              Google Translation
-                            </span>
-                            <p className="text-xs text-muted-foreground/80 leading-relaxed italic">
-                              {log.autoTranslation}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Metadata Footer */}
-                    <div className="mt-3 text-micro font-semibold text-muted-foreground/60 text-right">
-                      {new Date(log.createdAt).toLocaleDateString("en-US", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )
+          <WritingHistoryList
+            activeTab={activeHistoryTab}
+            searchQuery={searchQueryWriting}
+            groupedHistory={filteredGroupedHistory}
+            formulaHistory={filteredFormulaHistory}
+            freeHistory={filteredFreeHistory}
+            deletePending={writingDeletePending}
+            onDelete={handleDeleteWriting}
+          />
         )}
       </div>
 
