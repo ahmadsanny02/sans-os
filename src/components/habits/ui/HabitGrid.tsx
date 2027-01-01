@@ -3,17 +3,9 @@
 import React from "react"
 import { Habit } from "@/hooks/useHabits"
 import { format } from "date-fns"
-import { Plus, Trash2, Edit2, Check, Loader2, Sparkles, GripVertical, ChevronUp, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
-import { useCategories } from "@/hooks/useCategories"
-import { CustomSelect } from "@/components/ui/CustomSelect"
-import { getCategoryStyle, isCategoryInModule } from "@/lib/categoryUtils"
-import { Modal } from "@/components/ui/Modal"
-
-const CHECKED_THEME = {
-  color: "text-primary",
-  bg: "bg-primary/10",
-  border: "border-primary/20",
-}
+import { Plus, Loader2, Sparkles, ChevronLeft, ChevronRight } from "lucide-react"
+import { HabitEditModal } from "./HabitEditModal"
+import { HabitGridRow } from "./HabitGridRow"
 
 interface HabitGridProps {
   activeDate: string
@@ -24,12 +16,6 @@ interface HabitGridProps {
   isLogged: (habitId: string, dateStr: string) => boolean
   newHabitName: string
   setNewHabitName: (name: string) => void
-  newHabitCategory?: string
-  setNewHabitCategory?: (c: string) => void
-  newHabitSubCategory?: string
-  setNewHabitSubCategory?: (c: string) => void
-  showAddForm: boolean
-  setShowAddForm: (show: boolean) => void
   handleAddHabit: (e: React.FormEvent) => Promise<void>
   handleDeleteHabit: (id: string) => Promise<void>
   handleToggleLog: (habitId: string, date: string) => void
@@ -38,7 +24,7 @@ interface HabitGridProps {
   handleReorderHabits: (orderedIds: string[]) => Promise<void>
   isPendingReorder: boolean
   onSelectDate?: (dateStr: string) => void
-  handleUpdateHabit: (id: string, name: string, category: string, subCategory: string | null) => Promise<void>
+  handleUpdateHabit: (id: string, name: string) => Promise<void>
   isPendingUpdate: boolean
 }
 
@@ -51,12 +37,6 @@ export function HabitGrid({
   isLogged,
   newHabitName,
   setNewHabitName,
-  newHabitCategory = "Health & Fitness",
-  setNewHabitCategory,
-  newHabitSubCategory = "",
-  setNewHabitSubCategory,
-  showAddForm,
-  setShowAddForm,
   handleAddHabit,
   handleDeleteHabit,
   handleToggleLog,
@@ -68,50 +48,35 @@ export function HabitGrid({
   handleUpdateHabit,
   isPendingUpdate,
 }: HabitGridProps): React.JSX.Element {
-  const { categories, subCategories } = useCategories()
-  const habitCategories = categories.filter((c) => isCategoryInModule(c.module, "habits"))
-  const defaultFallbackCategories = ["General"]
-
-  const activeCatId = categories.find((c) => c.name.toLowerCase() === newHabitCategory.toLowerCase())?.id
-  const availableSubs = activeCatId ? subCategories.filter((sc) => sc.categoryId === activeCatId) : []
-
   const [draggedId, setDraggedId] = React.useState<string | null>(null)
-
   const [isEditOpen, setIsEditOpen] = React.useState(false)
   const [editingHabit, setEditingHabit] = React.useState<Habit | null>(null)
   const [editName, setEditName] = React.useState("")
-  const [editCategory, setEditCategory] = React.useState("")
-  const [editSubCategory, setEditSubCategory] = React.useState("")
 
-  const editActiveCatId = categories.find((c) => c.name.toLowerCase() === editCategory.toLowerCase())?.id
-  const editAvailableSubs = editActiveCatId ? subCategories.filter((sc) => sc.categoryId === editActiveCatId) : []
-
-  const handleOpenEdit = (habit: Habit) => {
+  const handleOpenEdit = (habit: Habit): void => {
     setEditingHabit(habit)
     setEditName(habit.name)
-    setEditCategory(habit.category)
-    setEditSubCategory(habit.subCategory || "")
     setIsEditOpen(true)
   }
 
-  const handleSaveEdit = async (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
     if (!editingHabit || !editName.trim()) return
-    await handleUpdateHabit(editingHabit.id, editName.trim(), editCategory, editSubCategory || null)
+    await handleUpdateHabit(editingHabit.id, editName.trim())
     setIsEditOpen(false)
     setEditingHabit(null)
   }
 
-  const handleDragStart = (e: React.DragEvent, id: string) => {
+  const handleDragStart = (e: React.DragEvent, id: string): void => {
     setDraggedId(id)
     e.dataTransfer.effectAllowed = "move"
   }
 
-  const handleDragOver = (e: React.DragEvent) => {
+  const handleDragOver = (e: React.DragEvent): void => {
     e.preventDefault()
   }
 
-  const handleDrop = (e: React.DragEvent, targetId: string) => {
+  const handleDrop = (e: React.DragEvent, targetId: string): void => {
     e.preventDefault()
     if (!draggedId || draggedId === targetId) return
 
@@ -127,7 +92,7 @@ export function HabitGrid({
     setDraggedId(null)
   }
 
-  const handleMoveUp = (idx: number) => {
+  const handleMoveUp = (idx: number): void => {
     if (idx <= 0) return
     const newHabits = [...listHabits]
     const [item] = newHabits.splice(idx, 1)
@@ -135,65 +100,60 @@ export function HabitGrid({
     handleReorderHabits(newHabits.map((h) => h.id))
   }
 
-  const handleMoveDown = (idx: number) => {
+  const handleMoveDown = (idx: number): void => {
     if (idx >= listHabits.length - 1) return
     const newHabits = [...listHabits]
     const [item] = newHabits.splice(idx, 1)
     newHabits.splice(idx + 1, 0, item)
     handleReorderHabits(newHabits.map((h) => h.id))
   }
+
   const scrollContainerRef = React.useRef<HTMLDivElement>(null)
   const prevActiveDateRef = React.useRef<string | null>(null)
 
-  const handleScrollLeft = () => {
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollBy({ left: -240, behavior: "smooth" })
-    }
+  const handleScrollLeft = (): void => {
+    scrollContainerRef.current?.scrollBy({ left: -240, behavior: "smooth" })
   }
 
-  const handleScrollRight = () => {
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollBy({ left: 240, behavior: "smooth" })
-    }
+  const handleScrollRight = (): void => {
+    scrollContainerRef.current?.scrollBy({ left: 240, behavior: "smooth" })
   }
 
-  const handleScrollToActive = () => {
+  const handleScrollToActive = (): void => {
     if (!scrollContainerRef.current) return
-    const activeEl = scrollContainerRef.current.querySelector<HTMLElement>("[data-active-date='true']")
+    const activeEl = scrollContainerRef.current.querySelector<HTMLElement>(
+      "[data-active-date='true']"
+    )
     if (activeEl) {
       const container = scrollContainerRef.current
       const containerWidth = container.clientWidth
       const stickyWidth = window.innerWidth < 640 ? 128 : 256
-      const elLeft = activeEl.offsetLeft
-      const elWidth = activeEl.clientWidth
-      
-      const targetLeft = Math.max(0, elLeft - stickyWidth - (containerWidth - stickyWidth) / 2 + elWidth / 2)
-      container.scrollTo({
-        left: targetLeft,
-        behavior: "smooth",
-      })
+      const targetLeft = Math.max(
+        0,
+        activeEl.offsetLeft -
+          stickyWidth -
+          (containerWidth - stickyWidth) / 2 +
+          activeEl.clientWidth / 2
+      )
+      container.scrollTo({ left: targetLeft, behavior: "smooth" })
     }
   }
 
-  // Auto scroll table to active date column ONLY when activeDate explicitly changes
   React.useEffect(() => {
     if (!scrollContainerRef.current) return
     if (prevActiveDateRef.current === activeDate) return
     prevActiveDateRef.current = activeDate
-
     handleScrollToActive()
   }, [activeDate])
 
   return (
     <div className="space-y-6">
-      {/* Header and Toggle Button */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h3 className="text-lg sm:text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
-          <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
-          Habits List
-        </h3>
-        <div className="flex items-center gap-2">
-          {/* Mobile Scroll Controls */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-lg sm:text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
+            <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
+            Habits List
+          </h3>
           <div className="flex items-center gap-1 sm:hidden">
             <button
               type="button"
@@ -222,103 +182,41 @@ export function HabitGrid({
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowAddForm(!showAddForm)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/95 hover:scale-[1.02] active:scale-95"
-          >
-            <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            {showAddForm ? "Cancel" : "Add Habit"}
-          </button>
         </div>
-      </div>
 
-      {/* Slide-out Add Habit Card */}
-      {showAddForm ? (
+        {/* Inline Quick-Add Habit Form */}
         <form
           onSubmit={handleAddHabit}
-          className="bento-card p-4 space-y-4 animate-in slide-in-from-top-4 duration-200"
+          className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[340px]"
         >
-          <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-3">
-            <div className="space-y-1.5 md:col-span-1">
-              <label htmlFor="habitName" className="text-xs font-bold text-muted-foreground">
-                Habit Name
-              </label>
-              <input
-                id="habitName"
-                type="text"
-                required
-                value={newHabitName}
-                onChange={(e) => setNewHabitName(e.target.value)}
-                placeholder="e.g. Workout, Read books 15 mins..."
-                className="w-full rounded-xl border border-border/60 bg-background px-3.5 py-2 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="habitCategory" className="text-xs font-bold text-muted-foreground">
-                Category
-              </label>
-              <CustomSelect
-                id="habitCategory"
-                value={newHabitCategory || ""}
-                onChange={(val) => {
-                  setNewHabitCategory?.(String(val))
-                  setNewHabitSubCategory?.("")
-                }}
-                options={
-                  habitCategories.length > 0
-                    ? habitCategories.map((c) => ({ value: c.name, label: c.name }))
-                    : defaultFallbackCategories.map((catName) => ({ value: catName, label: catName }))
-                }
-                fullWidth
-              />
-            </div>
-
-            {availableSubs.length > 0 && (
-              <div className="space-y-1.5 animate-in fade-in duration-200">
-                <label htmlFor="habitSubCategory" className="text-xs font-bold text-muted-foreground">
-                  Sub-category
-                </label>
-                <CustomSelect
-                  id="habitSubCategory"
-                  value={newHabitSubCategory || ""}
-                  onChange={(val) => setNewHabitSubCategory?.(String(val))}
-                  options={[
-                    { value: "", label: "None (No sub-category)" },
-                    ...availableSubs.map((sc) => ({ value: sc.name, label: sc.name }))
-                  ]}
-                  fullWidth
-                />
-              </div>
+          <input
+            type="text"
+            value={newHabitName}
+            onChange={(e) => setNewHabitName(e.target.value)}
+            placeholder="e.g. Workout, Read books 15 mins..."
+            aria-label="New habit name"
+            className="flex-1 min-w-0 rounded-xl border border-border/60 bg-background/60 px-3.5 py-2 text-xs sm:text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
+          />
+          <button
+            type="submit"
+            disabled={isPendingCreate || !newHabitName.trim()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/95 hover:scale-[1.02] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed shrink-0 cursor-pointer"
+          >
+            {isPendingCreate ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             )}
-          </div>
-
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowAddForm(false)}
-              className="rounded-xl border border-border/40 px-3 py-1.5 text-xs font-semibold hover:bg-muted"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isPendingCreate}
-              className="rounded-xl bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/95 flex items-center gap-1"
-            >
-              {isPendingCreate ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                "Save"
-              )}
-            </button>
-          </div>
+            <span>Add Habit</span>
+          </button>
         </form>
-      ) : null}
+      </div>
 
-      {/* Habits Grid Table Card */}
-      <div ref={scrollContainerRef} style={{ overflowX: "auto" }} className="bento-card scroll-smooth">
+      <div
+        ref={scrollContainerRef}
+        style={{ overflowX: "auto" }}
+        className="bento-card scroll-smooth"
+      >
         <table className="w-full border-collapse text-center text-sm min-w-[850px] sm:min-w-[1200px]">
           <thead>
             <tr className="bg-secondary/50 text-xs font-bold text-muted-foreground border-b border-border/60 uppercase tracking-wider">
@@ -351,9 +249,13 @@ export function HabitGrid({
                       <span className="text-micro font-black uppercase tracking-wider opacity-75">
                         {format(day, "EE").slice(0, 2)}
                       </span>
-                      <span className={`text-xs h-5 w-5 sm:h-6 sm:w-6 flex items-center justify-center rounded-full ${
-                        isSel ? "bg-primary text-primary-foreground font-black shadow-glow" : ""
-                      }`}>
+                      <span
+                        className={`text-xs h-5 w-5 sm:h-6 sm:w-6 flex items-center justify-center rounded-full ${
+                          isSel
+                            ? "bg-primary text-primary-foreground font-black shadow-glow"
+                            : ""
+                        }`}
+                      >
                         {format(day, "d")}
                       </span>
                     </div>
@@ -378,237 +280,64 @@ export function HabitGrid({
               ))
             ) : isErrorHabits ? (
               <tr>
-                <td colSpan={monthDays.length + 1} className="py-24 text-center text-sm text-destructive bg-card/50 font-semibold">
+                <td
+                  colSpan={monthDays.length + 1}
+                  className="py-24 text-center text-sm text-destructive bg-card/50 font-semibold"
+                >
                   Error loading habits. Please check database configuration.
                 </td>
               </tr>
             ) : listHabits.length === 0 ? (
               <tr>
-                <td colSpan={monthDays.length + 1} className="py-12 text-center text-sm text-muted-foreground bg-card/50">
-                  No habits registered yet. Add a new habit above.
+                <td
+                  colSpan={monthDays.length + 1}
+                  className="py-12 text-center text-sm text-muted-foreground bg-card/50"
+                >
+                  No habits registered yet. Type a habit name above and press
+                  Enter.
                 </td>
               </tr>
             ) : (
-              listHabits.map((habit, idx) => {
-                const isFirst = idx === 0
-                const isLast = idx === listHabits.length - 1
-                return (
-                  <tr
-                    key={habit.id}
-                    onDragOver={(e) => handleDragOver(e)}
-                    onDrop={(e) => handleDrop(e, habit.id)}
-                    className={`transition-colors hover:bg-secondary/15 group ${
-                      draggedId === habit.id ? "opacity-30 bg-secondary/35" : ""
-                    }`}
-                  >
-                    {/* Habit Info Cell (Sticky left) */}
-                    <td className="sticky left-0 px-2 sm:px-4 py-2 sm:py-3 text-left w-32 sm:w-64 min-w-[128px] sm:min-w-[256px] bg-card/95 backdrop-blur-md z-10 border-r border-border/60 select-none">
-                      <div className="flex items-center justify-between gap-1 sm:gap-1.5">
-                        <div className="flex items-center gap-0.5 sm:gap-1 min-w-0 flex-1">
-                          {/* Drag handle */}
-                          <div
-                            draggable
-                            onDragStart={(e) => handleDragStart(e, habit.id)}
-                            onDragEnd={() => setDraggedId(null)}
-                            className="hidden sm:block cursor-grab active:cursor-grabbing text-muted-foreground/30 hover:text-muted-foreground transition-colors p-0.5 shrink-0"
-                            title="Drag to reorder"
-                          >
-                            <GripVertical className="h-4 w-4" />
-                          </div>
-
-                          {/* Up/Down controls */}
-                          <div className="flex flex-col shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => handleMoveUp(idx)}
-                              disabled={isFirst || isPendingReorder}
-                              className="text-muted-foreground/40 hover:text-foreground hover:bg-secondary rounded p-0.5 disabled:opacity-20 disabled:pointer-events-none transition-all"
-                              title="Move up"
-                              aria-label="Move habit up"
-                            >
-                              <ChevronUp className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleMoveDown(idx)}
-                              disabled={isLast || isPendingReorder}
-                              className="text-muted-foreground/40 hover:text-foreground hover:bg-secondary rounded p-0.5 disabled:opacity-20 disabled:pointer-events-none transition-all"
-                              title="Move down"
-                              aria-label="Move habit down"
-                            >
-                              <ChevronDown className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                            </button>
-                          </div>
-
-                          <div className="flex flex-col min-w-0 flex-1 ml-0.5 sm:ml-1">
-                            <p className="text-xs sm:text-sm font-semibold text-foreground leading-tight truncate" title={habit.name}>
-                              {habit.name}
-                            </p>
-                            {habit.category && (
-                              <span className={`inline-flex items-center text-micro font-black uppercase tracking-wider opacity-90 mt-0.5 truncate max-w-full ${getCategoryStyle(habit.category, categories).text}`}>
-                                {habit.category}
-                                {habit.subCategory && <span className="opacity-70 font-medium"> • {habit.subCategory}</span>}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-0.5 opacity-100 sm:[@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEdit(habit)}
-                            className="p-1 sm:p-1.5 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all cursor-pointer"
-                            aria-label={`Edit ${habit.name}`}
-                          >
-                            <Edit2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteHabit(habit.id)}
-                            className="p-1 sm:p-1.5 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all cursor-pointer"
-                            aria-label={`Delete ${habit.name}`}
-                          >
-                            <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                          </button>
-                        </div>
-                      </div>
-                    </td>
-
-                    {/* Checkbox columns */}
-                    {monthDays.map((day) => {
-                      const dayStr = format(day, "yyyy-MM-dd")
-                      const checked = isLogged(habit.id, dayStr)
-                      const isPending = pendingHabitLogKeys.includes(`${habit.id}:${dayStr}`)
-                      const isSelColumn = dayStr === activeDate
-
-                      return (
-                        <td
-                          key={dayStr}
-                          className={`px-0.5 sm:px-1 py-2 sm:py-3 text-center ${
-                            isSelColumn ? "bg-primary/5" : ""
-                          }`}
-                        >
-                          <div className="flex items-center justify-center">
-                            <button
-                              type="button"
-                              onClick={() => handleToggleLog(habit.id, dayStr)}
-                              disabled={isPending}
-                              className={`flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-xl border text-transparent transition-all hover:scale-105 active:scale-95 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                                checked
-                                  ? `${CHECKED_THEME.bg} ${CHECKED_THEME.color} ${CHECKED_THEME.border} border-2 !text-current`
-                                  : "border-border/60 hover:border-primary/50 hover:bg-secondary/60"
-                              }`}
-                              aria-label={`Mark ${habit.name} on ${format(day, "MMMM d, yyyy")}`}
-                              aria-pressed={checked}
-                            >
-                              {isPending ? (
-                                <Loader2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin text-primary" />
-                              ) : checked ? (
-                                <Check className="h-3 w-3 sm:h-3.5 sm:w-3.5 stroke-[3]" />
-                              ) : null}
-                            </button>
-                          </div>
-                        </td>
-                      )
-                    })}
-                  </tr>
-                )
-              })
+              listHabits.map((habit, idx) => (
+                <HabitGridRow
+                  key={habit.id}
+                  habit={habit}
+                  index={idx}
+                  isFirst={idx === 0}
+                  isLast={idx === listHabits.length - 1}
+                  isDragged={draggedId === habit.id}
+                  activeDate={activeDate}
+                  monthDays={monthDays}
+                  isLogged={isLogged}
+                  pendingHabitLogKeys={pendingHabitLogKeys}
+                  isPendingReorder={isPendingReorder}
+                  onDragStart={handleDragStart}
+                  onDragEnd={() => setDraggedId(null)}
+                  onDragOver={handleDragOver}
+                  onDrop={handleDrop}
+                  onMoveUp={handleMoveUp}
+                  onMoveDown={handleMoveDown}
+                  onOpenEdit={handleOpenEdit}
+                  onDeleteHabit={handleDeleteHabit}
+                  onToggleLog={handleToggleLog}
+                />
+              ))
             )}
           </tbody>
         </table>
       </div>
 
-      {/* Edit Habit Modal */}
-      <Modal
+      <HabitEditModal
         isOpen={isEditOpen}
         onClose={() => {
           setIsEditOpen(false)
           setEditingHabit(null)
         }}
-        title="Edit Habit"
-        icon={<Edit2 className="h-5 w-5 text-primary" />}
-      >
-        <form onSubmit={handleSaveEdit} className="space-y-4">
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <label htmlFor="editHabitName" className="text-xs font-bold text-muted-foreground">
-                Habit Name
-              </label>
-              <input
-                id="editHabitName"
-                type="text"
-                required
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-                placeholder="e.g. Workout, Read books..."
-                className="w-full rounded-xl border border-border bg-background/50 px-3.5 py-2.5 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20 shadow-sm"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="editHabitCategory" className="text-xs font-bold text-muted-foreground">
-                Category
-              </label>
-              <CustomSelect
-                id="editHabitCategory"
-                value={editCategory}
-                onChange={(val) => {
-                  setEditCategory(val)
-                  setEditSubCategory("")
-                }}
-                options={
-                  habitCategories.length > 0
-                    ? habitCategories.map((c) => ({ value: c.name, label: c.name }))
-                    : defaultFallbackCategories.map((catName) => ({ value: catName, label: catName }))
-                }
-                fullWidth
-              />
-            </div>
-
-            {editAvailableSubs.length > 0 && (
-              <div className="space-y-1.5 animate-in fade-in duration-200">
-                <label htmlFor="editHabitSubCategory" className="text-xs font-bold text-muted-foreground">
-                  Sub-category
-                </label>
-                <CustomSelect
-                  id="editHabitSubCategory"
-                  value={editSubCategory}
-                  onChange={(val) => setEditSubCategory(val)}
-                  options={[
-                    { value: "", label: "None (No sub-category)" },
-                    ...editAvailableSubs.map((sc) => ({ value: sc.name, label: sc.name }))
-                  ]}
-                  fullWidth
-                />
-              </div>
-            )}
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => {
-                setIsEditOpen(false)
-                setEditingHabit(null)
-              }}
-              className="rounded-xl border border-border/40 px-3.5 py-2 text-xs font-semibold hover:bg-muted"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isPendingUpdate}
-              className="rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/95 flex items-center gap-1.5"
-            >
-              {isPendingUpdate ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                "Save Changes"
-              )}
-            </button>
-          </div>
-        </form>
-      </Modal>
+        onSubmit={handleSaveEdit}
+        name={editName}
+        onNameChange={setEditName}
+        isPendingUpdate={isPendingUpdate}
+      />
     </div>
   )
 }
