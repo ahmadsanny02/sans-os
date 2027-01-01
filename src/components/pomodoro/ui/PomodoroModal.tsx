@@ -17,103 +17,17 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { startPip } from "./PomodoroPipController"
+import {
+  formatPomodoroSeconds,
+  POMODORO_PHASE_META,
+  PomodoroProgressRing,
+} from "./PomodoroProgressRing"
 import { showErrorToast } from "@/lib/sweetalert"
-
-// ---------- Helpers ----------
 
 function timeToMinutes(t: string): number {
   const [h, m] = t.split(":").map(Number)
   return h * 60 + m
 }
-
-function formatSeconds(secs: number): string {
-  const m = Math.floor(secs / 60).toString().padStart(2, "0")
-  const s = (secs % 60).toString().padStart(2, "0")
-  return `${m}:${s}`
-}
-
-const PHASE_META: Record<
-  PomodoroPhase,
-  { label: string; emoji: string; color: string; ring: string }
-> = {
-  idle: {
-    label: "Ready",
-    emoji: "",
-    color: "text-primary",
-    ring: "stroke-primary/40",
-  },
-  focus: {
-    label: "Focus",
-    emoji: "",
-    color: "text-primary",
-    ring: "stroke-primary",
-  },
-  break: {
-    label: "Break",
-    emoji: "",
-    color: "text-emerald-400",
-    ring: "stroke-emerald-500",
-  },
-  "long-break": {
-    label: "Long Break",
-    emoji: "",
-    color: "text-cyan-400",
-    ring: "stroke-cyan-500",
-  },
-}
-
-// ---------- Progress Ring ----------
-
-interface RingProps {
-  progress: number // 0–1
-  phase: PomodoroPhase
-  children: React.ReactNode
-}
-
-function ProgressRing({ progress, phase, children }: RingProps) {
-  const R = 56
-  const C = 2 * Math.PI * R
-  const offset = C * (1 - progress)
-  const meta = PHASE_META[phase]
-
-  return (
-    <div className="relative flex items-center justify-center w-36 h-36">
-      <svg
-        width={144}
-        height={144}
-        viewBox="0 0 144 144"
-        className="-rotate-90 absolute inset-0"
-        aria-hidden="true"
-      >
-        {/* Track */}
-        <circle
-          cx="72"
-          cy="72"
-          r={R}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="8"
-          className="text-muted/40"
-        />
-        {/* Progress */}
-        <circle
-          cx="72"
-          cy="72"
-          r={R}
-          fill="none"
-          strokeWidth="8"
-          strokeLinecap="round"
-          className={`transition-all duration-1000 ${meta.ring}`}
-          strokeDasharray={C}
-          strokeDashoffset={offset}
-        />
-      </svg>
-      <div className="relative z-10 flex flex-col items-center">{children}</div>
-    </div>
-  )
-}
-
-// ---------- Main Modal ----------
 
 interface PomodoroModalProps {
   buttonRect: { top: number; left: number; right: number; bottom: number } | null
@@ -202,8 +116,8 @@ export function PomodoroModal({ buttonRect }: PomodoroModalProps) {
   // --- Browser tab title ---
   useEffect(() => {
     if (isRunning && phase !== "idle") {
-      const emoji = PHASE_META[phase].emoji
-      document.title = `${formatSeconds(remainingSeconds)} ${emoji} — SansOS`
+      const emoji = POMODORO_PHASE_META[phase].emoji
+      document.title = `${formatPomodoroSeconds(remainingSeconds)} ${emoji} — SansOS`
     } else {
       document.title = "SansOS Workspace"
     }
@@ -260,7 +174,7 @@ export function PomodoroModal({ buttonRect }: PomodoroModalProps) {
 
   const progress = totalSeconds > 0 ? remainingSeconds / totalSeconds : 1
 
-  const meta = PHASE_META[phase]
+  const meta = POMODORO_PHASE_META[phase]
   const totalSessions = activeBlockSessions || config.sessionsBeforeLongBreak
   const displaySession = useMemo(() => {
     if (phase === "focus") {
@@ -404,14 +318,14 @@ export function PomodoroModal({ buttonRect }: PomodoroModalProps) {
       {/* Body */}
       <div className="flex flex-col items-center gap-4 px-4 py-5">
         {/* Ring */}
-        <ProgressRing progress={progress} phase={phase}>
+        <PomodoroProgressRing progress={progress} phase={phase}>
           <span className="text-2xl font-mono font-bold text-foreground tracking-tight">
-            {formatSeconds(remainingSeconds)}
+            {formatPomodoroSeconds(remainingSeconds)}
           </span>
           <span className={`text-micro font-black tracking-wider uppercase mt-0.5 ${meta.color}`}>
             {meta.label}
           </span>
-        </ProgressRing>
+        </PomodoroProgressRing>
 
         {/* Session info */}
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
