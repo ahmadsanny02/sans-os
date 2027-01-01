@@ -29,7 +29,7 @@ export function HeaderPage({
   extraActions,
 }: HeaderPageProps) {
   return (
-    <div className="relative overflow-hidden w-full rounded-2xl border border-border/80 bg-gradient-to-br from-primary/10 via-transparent to-primary/5 p-5 sm:p-8 shadow-sm flex flex-col lg:flex-row items-start lg:items-center lg:justify-between gap-4">
+    <div className="relative overflow-hidden w-full rounded-2xl border border-border/80 bg-gradient-to-br from-primary/10 via-transparent to-primary/5 p-4 sm:p-8 shadow-sm flex flex-col lg:flex-row items-start lg:items-center lg:justify-between gap-3.5 sm:gap-4">
       <div className="absolute right-0 top-0 -mr-16 -mt-16 h-64 w-64 rounded-full bg-primary/5 blur-3xl pointer-events-none" />
       <div className="space-y-1.5">
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2">
@@ -44,9 +44,9 @@ export function HeaderPage({
       </div>
 
       {(showNavigation || extraActions) && (
-        <div className="flex items-center gap-2 self-start sm:self-center">
+        <div className="flex items-center gap-2 w-full sm:w-auto sm:self-center">
           {showNavigation && (
-            <div className="flex items-center gap-1 bg-secondary/30 border border-border/60 p-1.5 rounded-xl shadow-inner backdrop-blur-md">
+            <div className="flex items-center justify-between sm:justify-start gap-1 bg-secondary/30 border border-border/60 p-1.5 rounded-xl shadow-inner backdrop-blur-md w-full sm:w-auto">
               {onPrevious && (
                 <button
                   type="button"
