@@ -1,6 +1,6 @@
 "use client"
 
-import React from "react"
+import React, { useSyncExternalStore } from "react"
 import { DailyTodo } from "@/hooks/useDailyLogs"
 import { TimetableBlock } from "@/hooks/useDaily"
 import { DashboardWidget } from "./DashboardWidget"
@@ -66,6 +66,12 @@ export function DashboardView({
   logLoading,
   logError,
 }: DashboardViewProps): React.JSX.Element {
+  const isClient = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  )
+
   return (
     <div className="mx-auto max-w-7xl gap-6 flex flex-col py-4">
       {/* Header welcome banner */}
@@ -75,14 +81,11 @@ export function DashboardView({
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
             <TrendingUp className="h-3.5 w-3.5" /> Workspace Active
           </span>
-          <h1
-            className="text-3xl font-extrabold tracking-tight md:text-4xl text-foreground"
-            suppressHydrationWarning
-          >
-            {greeting}, Ahmad Sani Jabarulloh
+          <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl text-foreground">
+            {isClient ? greeting : "Welcome"}, Ahmad Sani Jabarulloh
           </h1>
-          <p className="text-sm text-muted-foreground md:text-base" suppressHydrationWarning>
-            {activeDateStr} • Manage your daily priorities and monitor your personal life operating system.
+          <p className="text-sm text-muted-foreground md:text-base">
+            {isClient ? activeDateStr : "..."} • Manage your daily priorities and monitor your personal life operating system.
           </p>
         </div>
       </div>
