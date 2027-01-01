@@ -124,6 +124,7 @@ export const timetableBlocks = pgTable("timetable_blocks", {
   date: text("date"), // YYYY-MM-DD for one-off custom blocks (null for everyday fixed)
   isTodo: boolean("is_todo").default(false).notNull(),
   link: text("link"),
+  location: text("location"),
   googleEventId: text("google_event_id"),
   googleCalendarId: text("google_calendar_id"),
   googleEtag: text("google_etag"),
@@ -178,6 +179,7 @@ export const priorities = pgTable("priorities", {
   completed: boolean("completed").default(false).notNull(),
   rolloverCount: integer("rollover_count").default(0).notNull(), // keeps track of rollovers
   link: text("link"),
+  location: text("location"),
   timetableBlockId: uuid("timetable_block_id").references(() => timetableBlocks.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [
@@ -356,6 +358,7 @@ export const dailyTodos = pgTable("daily_todos", {
   category: text("category").default("General").notNull(),
   subCategory: text("sub_category"),
   link: text("link"),
+  location: text("location"),
   rolloverCount: integer("rollover_count").default(0).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [
