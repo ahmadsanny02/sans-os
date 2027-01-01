@@ -72,7 +72,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
 
     const body = await request.json()
-    const { date, text, orderIndex, link, category, subCategory } = body
+    const { date, text, orderIndex, link, location, category, subCategory } = body
 
     if (!date || !text) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
@@ -108,6 +108,7 @@ export async function POST(request: Request): Promise<NextResponse> {
           completed: false,
           rolloverCount: 0,
           link: link || null,
+          location: location || null,
         })
         .returning()
       return created
@@ -135,7 +136,7 @@ export async function PATCH(request: Request): Promise<NextResponse> {
     }
 
     const body = await request.json()
-    const { id, text, link, category, subCategory, date, completed } = body
+    const { id, text, link, location, category, subCategory, date, completed } = body
 
     if (!id) {
       return NextResponse.json({ error: "Missing priority ID" }, { status: 400 })
@@ -159,6 +160,9 @@ export async function PATCH(request: Request): Promise<NextResponse> {
     }
     if (link !== undefined) {
       updateData.link = link || null
+    }
+    if (location !== undefined) {
+      updateData.location = location || null
     }
     if (category !== undefined) {
       updateData.category = category
