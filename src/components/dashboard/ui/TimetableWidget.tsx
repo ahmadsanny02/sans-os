@@ -6,6 +6,8 @@ import { TimetableBlock } from "@/hooks/useDaily"
 import { Clock, ArrowRight } from "lucide-react"
 import { useCategories } from "@/hooks/useCategories"
 import { getColorStyle } from "@/lib/categoryUtils"
+import { WidgetCardHeader } from "@/components/ui/WidgetCardHeader"
+import { LocationBadge } from "@/components/ui/ItemBadges"
 
 interface TimetableWidgetProps {
   activeDayBlocks: TimetableBlock[]
@@ -21,15 +23,18 @@ export function TimetableWidget({
   const { categories } = useCategories({ includeSubCategories: false })
   return (
     <div className="bento-card p-6 space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Clock className="h-5 w-5 text-primary" />
-          <h3 className="text-lg font-bold text-foreground">Today&apos;s Schedule</h3>
-        </div>
-        <Link href="/daily" className="text-xs text-primary hover:underline font-semibold flex items-center gap-1 min-h-[44px] px-2 py-1 rounded-xl active:bg-primary/10 transition-colors">
-          Edit Timetable <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-      </div>
+      <WidgetCardHeader
+        title="Today's Schedule"
+        icon={<Clock className="h-5 w-5 text-primary shrink-0" />}
+        action={
+          <Link
+            href="/daily"
+            className="text-xs text-primary hover:underline font-semibold flex items-center gap-1 min-h-[44px] px-2 py-1 rounded-xl active:bg-primary/10 transition-colors"
+          >
+            Edit Timetable <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        }
+      />
 
       <div className="space-y-3">
         {isLoading ? (
@@ -70,6 +75,11 @@ export function TimetableWidget({
                         <h4 className="text-sm font-bold text-foreground mt-1.5 leading-snug">
                           {block.title}
                         </h4>
+                        {block.location && (
+                          <div className="mt-1">
+                            <LocationBadge location={block.location} />
+                          </div>
+                        )}
                       </div>
                       <span className="text-xs font-semibold text-muted-foreground whitespace-nowrap bg-secondary/50 px-2.5 py-1 rounded-xl shrink-0 self-start sm:self-auto">
                         {block.startTime} - {block.endTime}
