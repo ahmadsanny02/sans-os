@@ -1,37 +1,40 @@
 "use client"
 
 import React from "react"
-import { motion, AnimatePresence } from "framer-motion"
-import { Plus, Calendar, Clock, Loader2, Link2, AlertCircle } from "lucide-react"
+import { Plus, Loader2, AlertCircle, Trash2 } from "lucide-react"
 import { useCategories } from "@/hooks/useCategories"
-import { CustomSelect } from "@/components/ui/CustomSelect"
-import { CustomTimePicker } from "@/components/ui/CustomTimePicker"
 import { isCategoryInModule } from "@/lib/categoryUtils"
-import { DayOfWeekChecklist } from "./DayOfWeekChecklist"
+import type { ExtraDailyFlowRow } from "@/hooks/useDailyPage"
+import {
+  FlowEntryFields,
+  timeToMinutes,
+  minutesToTime,
+} from "./FlowEntryFields"
 
-interface AddDailyEntryCardProps {
+export interface AddDailyEntryCardProps {
   entryTitle: string
   setEntryTitle: (t: string) => void
+  entryType: "online" | "offline"
+  setEntryType: (t: "online" | "offline") => void
   entryLink: string
   setEntryLink: (t: string) => void
-  targetTimetable: boolean
-  setTargetTimetable: (t: boolean) => void
-  targetTodo: boolean
-  setTargetTodo: (t: boolean) => void
-  todoCategory: string
-  setTodoCategory: (c: string) => void
-  todoSubCategory: string
-  setTodoSubCategory: (c: string) => void
-  targetPriority: boolean
-  setTargetPriority: (t: boolean) => void
+  entryLocation: string
+  setEntryLocation: (t: string) => void
+  entryCategory: string
+  setEntryCategory: (c: string) => void
+  entrySubCategory: string
+  setEntrySubCategory: (c: string) => void
   combinedErrorMsg: string | null
   isPendingCombined: boolean
   handleAddDailyEntry: (
     e: React.FormEvent,
-    overrideData?: { title?: string; link?: string; extraRows?: Array<{ id?: string; title: string; link: string }> }
+    overrideData?: {
+      title?: string
+      link?: string
+      location?: string
+      extraRows?: ExtraDailyFlowRow[]
+    }
   ) => Promise<boolean>
-
-  // Timetable sub-form states
   timetableStartTime: string
   setTimetableStartTime: (t: string) => void
   timetableEndTime: string
@@ -40,14 +43,6 @@ interface AddDailyEntryCardProps {
   setTimetableDuration: (t: string) => void
   timetableIsTodo: boolean
   setTimetableIsTodo: (t: boolean) => void
-  timetableCategory: string
-  setTimetableCategory: (c: string) => void
-  timetableSubCategory: string
-  setTimetableSubCategory: (c: string) => void
-  priorityCategory: string
-  setPriorityCategory: (c: string) => void
-  prioritySubCategory: string
-  setPrioritySubCategory: (c: string) => void
   timetableScheduleType: "custom" | "weekly" | "fixed"
   setTimetableScheduleType: (t: "custom" | "weekly" | "fixed") => void
   chooseDate: string
@@ -62,23 +57,19 @@ interface AddDailyEntryCardProps {
 export function AddDailyEntryCard({
   entryTitle,
   setEntryTitle,
+  entryType,
+  setEntryType,
   entryLink,
   setEntryLink,
-  targetTimetable,
-  setTargetTimetable,
-  targetTodo,
-  setTargetTodo,
-  todoCategory,
-  setTodoCategory,
-  todoSubCategory,
-  setTodoSubCategory,
-  targetPriority,
-  setTargetPriority,
+  entryLocation,
+  setEntryLocation,
+  entryCategory,
+  setEntryCategory,
+  entrySubCategory,
+  setEntrySubCategory,
   combinedErrorMsg,
   isPendingCombined,
   handleAddDailyEntry,
-
-  // Timetable fields
   timetableStartTime,
   setTimetableStartTime,
   timetableEndTime,
@@ -87,14 +78,6 @@ export function AddDailyEntryCard({
   setTimetableDuration,
   timetableIsTodo,
   setTimetableIsTodo,
-  timetableCategory,
-  setTimetableCategory,
-  timetableSubCategory,
-  setTimetableSubCategory,
-  priorityCategory,
-  setPriorityCategory,
-  prioritySubCategory,
-  setPrioritySubCategory,
   timetableScheduleType,
   setTimetableScheduleType,
   chooseDate,
@@ -106,487 +89,228 @@ export function AddDailyEntryCard({
   onClose,
 }: AddDailyEntryCardProps): React.JSX.Element {
   const { categories, subCategories } = useCategories()
-  const timetableCategories = categories.filter((c) => isCategoryInModule(c.module, "timetable"))
-  const defaultFallbackCategories = ["General"]
+  const flowCategories = categories.filter((c) =>
+    isCategoryInModule(c.module, "timetable")
+  )
+  const [extraDailyRows, setExtraDailyRows] = React.useState<
+    ExtraDailyFlowRow[]
+  >([])
 
-  const activeTodoCatId = categories.find((c) => c.name.toLowerCase() === todoCategory.toLowerCase())?.id
-  const availableTodoSubs = activeTodoCatId ? subCategories.filter((sc) => sc.categoryId === activeTodoCatId) : []
+  const primaryDaysOfWeek =
+    timetableDaysOfWeek ??
+    (timetableDayOfWeek !== undefined ? [timetableDayOfWeek] : [1])
 
-  const activePriorityCatId = categories.find((c) => c.name.toLowerCase() === priorityCategory.toLowerCase())?.id
-  const availablePrioritySubs = activePriorityCatId ? subCategories.filter((sc) => sc.categoryId === activePriorityCatId) : []
+  const updateExtraRow = (
+    id: string,
+    patch: Partial<ExtraDailyFlowRow>
+  ): void => {
+    setExtraDailyRows((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, ...patch } : r))
+    )
+  }
 
-  const activeTimetableCatId = categories.find((c) => c.name.toLowerCase() === timetableCategory.toLowerCase())?.id
-  const availableTimetableSubs = activeTimetableCatId ? subCategories.filter((sc) => sc.categoryId === activeTimetableCatId) : []
+  const handleAddAnotherRow = (): void => {
+    const lastRow = extraDailyRows[extraDailyRows.length - 1]
+    const nextStart = lastRow ? lastRow.endTime : timetableEndTime
+    const nextDur = 60
+    const nextEnd = minutesToTime(timeToMinutes(nextStart) + nextDur)
 
-  // Optional multi-item batch creation state
-  const [extraDailyRows, setExtraDailyRows] = React.useState<Array<{ id: string; title: string; link: string }>>([])
+    setExtraDailyRows((prev) => [
+      ...prev,
+      {
+        id: crypto.randomUUID(),
+        date: lastRow ? lastRow.date : chooseDate,
+        startTime: nextStart,
+        endTime: nextEnd,
+        duration: String(nextDur),
+        title: "",
+        entryType,
+        link: "",
+        location: "",
+        category: entryCategory,
+        subCategory: entrySubCategory,
+        scheduleType: timetableScheduleType,
+        isTodo: timetableIsTodo,
+        daysOfWeek: [...primaryDaysOfWeek],
+      },
+    ])
+  }
 
-  const handleDailyBatchSubmit = async (e: React.FormEvent) => {
+  const handleDailyBatchSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
     if (!entryTitle.trim()) return
 
     const saved = await handleAddDailyEntry(e, {
       title: entryTitle,
       link: entryLink,
+      location: entryLocation,
       extraRows: extraDailyRows,
     })
     if (saved) setExtraDailyRows([])
   }
 
+  const hasInvalidExtraRow = extraDailyRows.some(
+    (row) =>
+      !row.title.trim() ||
+      (row.scheduleType === "weekly" && row.daysOfWeek.length === 0)
+  )
+
   return (
     <div className="border border-border bg-card/45 dark:bg-card/20 rounded-2xl p-4 sm:p-6 shadow-sm backdrop-blur-md max-h-[85vh] overflow-y-auto">
-      <div className="flex items-center gap-2 mb-4">
+      <div className="flex items-center gap-2 mb-5">
         <div className="p-2 rounded-xl bg-primary/10 text-primary">
-          <Plus className="h-5 w-5" />
+          <Plus className="w-5 h-5" />
         </div>
         <div>
           <h3 className="text-lg font-bold tracking-tight text-foreground">
-            Add Flow Item
+            Add Timetable Schedule
           </h3>
           <p className="text-xs text-muted-foreground">
-            Quickly plan schedules, checklist items, or top priorities for today
+            Plan time blocks, recurring schedules, or online/offline sessions
           </p>
         </div>
       </div>
 
       <form onSubmit={handleDailyBatchSubmit} className="space-y-5">
-        {/* Title and Link Fields */}
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-1.5">
-            <label htmlFor="entryTitle" className="text-xs font-bold text-muted-foreground">
-              What are you planning to do? *
-            </label>
-            <input
-              id="entryTitle"
-              type="text"
-              required
-              value={entryTitle}
-              onChange={(e) => setEntryTitle(e.target.value)}
-              placeholder="e.g. Code Review, Gym Session, Morning Standup..."
-              className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10"
-            />
-          </div>
+        <FlowEntryFields
+          idPrefix="primary"
+          date={chooseDate}
+          setDate={setChooseDate}
+          startTime={timetableStartTime}
+          setStartTime={setTimetableStartTime}
+          endTime={timetableEndTime}
+          setEndTime={setTimetableEndTime}
+          duration={timetableDuration}
+          setDuration={setTimetableDuration}
+          title={entryTitle}
+          setTitle={setEntryTitle}
+          entryType={entryType}
+          setEntryType={setEntryType}
+          link={entryLink}
+          setLink={setEntryLink}
+          location={entryLocation}
+          setLocation={setEntryLocation}
+          category={entryCategory}
+          setCategory={setEntryCategory}
+          subCategory={entrySubCategory}
+          setSubCategory={setEntrySubCategory}
+          scheduleType={timetableScheduleType}
+          setScheduleType={setTimetableScheduleType}
+          isTodo={timetableIsTodo}
+          setIsTodo={setTimetableIsTodo}
+          daysOfWeek={primaryDaysOfWeek}
+          setDaysOfWeek={(days) => {
+            setTimetableDaysOfWeek?.(days)
+            if (days.length > 0) setTimetableDayOfWeek?.(days[0])
+          }}
+          categories={categories}
+          flowCategories={flowCategories}
+          subCategories={subCategories}
+        />
 
-          <div className="space-y-1.5">
-            <label htmlFor="entryLink" className="text-xs font-bold text-muted-foreground flex items-center gap-1">
-              <Link2 className="h-3 w-3 text-muted-foreground" />
-              Reference Link (Optional)
-            </label>
-            <input
-              id="entryLink"
-              type="url"
-              value={entryLink}
-              onChange={(e) => setEntryLink(e.target.value)}
-              placeholder="e.g. https://github.com/pulls, https://zoom.us/j/..."
-              className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10"
-            />
-          </div>
-        </div>
-
-        {/* Extra Daily Flow Item Rows (Optional Multi-Item Batch Creation) */}
         {extraDailyRows.map((row, idx) => (
-          <div key={row.id} className="grid gap-4 md:grid-cols-2 pt-3 border-t border-dashed border-border/40 relative">
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-muted-foreground">
-                Task Title #{idx + 2} *
-              </label>
-              <input
-                type="text"
-                required
-                value={row.title}
-                onChange={(e) => {
-                  const updated = [...extraDailyRows]
-                  updated[idx] = { ...updated[idx], title: e.target.value }
-                  setExtraDailyRows(updated)
-                }}
-                placeholder="Flow title..."
-                className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10"
-              />
+          <div
+            key={row.id}
+            className="p-4 space-y-4 duration-200 border rounded-2xl border-border/70 bg-secondary/15 sm:p-5 animate-in fade-in"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-border/40">
+              <span className="text-xs font-extrabold tracking-wider uppercase text-primary">
+                Schedule Item #{idx + 2}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setExtraDailyRows((prev) =>
+                    prev.filter((r) => r.id !== row.id)
+                  )
+                }
+                className="inline-flex items-center gap-1 rounded-xl border border-destructive/30 bg-destructive/10 px-2.5 py-1 text-xs font-semibold text-destructive hover:bg-destructive/20 transition-all cursor-pointer"
+                aria-label={`Remove Schedule Item #${idx + 2}`}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Remove</span>
+              </button>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-muted-foreground flex items-center gap-1">
-                Reference Link #{idx + 2} (Optional)
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="url"
-                  value={row.link}
-                  onChange={(e) => {
-                    const updated = [...extraDailyRows]
-                    updated[idx] = { ...updated[idx], link: e.target.value }
-                    setExtraDailyRows(updated)
-                  }}
-                  placeholder="https://..."
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setExtraDailyRows(extraDailyRows.filter((r) => r.id !== row.id))}
-                  className="p-2.5 rounded-xl border border-destructive/30 text-destructive hover:bg-destructive/10 transition-all shrink-0 cursor-pointer"
-                  title="Remove item"
-                  aria-label="Remove item"
-                >
-                  <Plus className="h-4 w-4 rotate-45" />
-                </button>
-              </div>
-            </div>
+            <FlowEntryFields
+              idPrefix={`extra-${row.id}`}
+              date={row.date}
+              setDate={(v) => updateExtraRow(row.id, { date: v })}
+              startTime={row.startTime}
+              setStartTime={(newVal) => {
+                const dur = parseInt(row.duration, 10)
+                const nextEnd =
+                  !Number.isNaN(dur) && dur > 0
+                    ? minutesToTime(timeToMinutes(newVal) + dur)
+                    : row.endTime
+                updateExtraRow(row.id, { startTime: newVal, endTime: nextEnd })
+              }}
+              endTime={row.endTime}
+              setEndTime={(newVal) => {
+                let diff = timeToMinutes(newVal) - timeToMinutes(row.startTime)
+                if (diff < 0) diff += 24 * 60
+                updateExtraRow(row.id, {
+                  endTime: newVal,
+                  duration: String(diff),
+                })
+              }}
+              duration={row.duration}
+              setDuration={(newVal) => {
+                const dur = parseInt(newVal, 10)
+                const nextEnd =
+                  !Number.isNaN(dur) && dur > 0 && row.startTime
+                    ? minutesToTime(timeToMinutes(row.startTime) + dur)
+                    : row.endTime
+                updateExtraRow(row.id, { duration: newVal, endTime: nextEnd })
+              }}
+              title={row.title}
+              setTitle={(v) => updateExtraRow(row.id, { title: v })}
+              entryType={row.entryType}
+              setEntryType={(v) => updateExtraRow(row.id, { entryType: v })}
+              link={row.link}
+              setLink={(v) => updateExtraRow(row.id, { link: v })}
+              location={row.location}
+              setLocation={(v) => updateExtraRow(row.id, { location: v })}
+              category={row.category}
+              setCategory={(v) => updateExtraRow(row.id, { category: v })}
+              subCategory={row.subCategory}
+              setSubCategory={(v) => updateExtraRow(row.id, { subCategory: v })}
+              scheduleType={row.scheduleType}
+              setScheduleType={(v) =>
+                updateExtraRow(row.id, { scheduleType: v })
+              }
+              isTodo={row.isTodo}
+              setIsTodo={(v) => updateExtraRow(row.id, { isTodo: v })}
+              daysOfWeek={row.daysOfWeek}
+              setDaysOfWeek={(days) =>
+                updateExtraRow(row.id, { daysOfWeek: days })
+              }
+              categories={categories}
+              flowCategories={flowCategories}
+              subCategories={subCategories}
+            />
           </div>
         ))}
 
-        {/* + Add Another Flow Item Button */}
-        <div className="pt-1">
+        <div className="pt-1 border-t border-dashed border-border/50">
           <button
             type="button"
-            onClick={() => setExtraDailyRows([...extraDailyRows, { id: crypto.randomUUID(), title: "", link: "" }])}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:text-primary/80 transition-colors py-1 cursor-pointer"
+            onClick={handleAddAnotherRow}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/5 px-3.5 py-2 text-xs font-bold text-primary hover:bg-primary/10 transition-colors cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>+ Add Another Flow Item</span>
+            <span>Add Another Schedule</span>
           </button>
         </div>
 
-        {/* Destination Toggles */}
-        <div className="space-y-2">
-          <label className="text-xs font-bold text-muted-foreground block">
-            Add this entry to:
-          </label>
-          <div className="flex flex-wrap gap-3">
-            {/* Timetable Checkbox Button */}
-            <button
-              type="button"
-              onClick={() => setTargetTimetable(!targetTimetable)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-semibold transition-all duration-200 cursor-pointer select-none ${
-                targetTimetable
-                  ? "bg-primary/10 border-primary/30 text-primary"
-                  : "bg-background border-border text-muted-foreground hover:border-border/80 hover:bg-muted/30"
-              }`}
-            >
-              <Clock className="h-4 w-4" />
-              <span>Timetable Schedule</span>
-            </button>
-
-            {/* Checklist Checkbox Button */}
-            <button
-              type="button"
-              onClick={() => setTargetTodo(!targetTodo)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-semibold transition-all duration-200 cursor-pointer select-none ${
-                targetTodo
-                  ? "bg-primary/10 border-primary/30 text-primary"
-                  : "bg-background border-border text-muted-foreground hover:border-border/80 hover:bg-muted/30"
-              }`}
-            >
-              <Calendar className="h-4 w-4" />
-              <span>Daily Checklist (Task)</span>
-            </button>
-
-            {/* Priority Checkbox Button */}
-            <button
-              type="button"
-              onClick={() => setTargetPriority(!targetPriority)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-semibold transition-all duration-200 cursor-pointer select-none ${
-                targetPriority
-                  ? "bg-primary/10 border-primary/30 text-primary"
-                  : "bg-background border-border text-muted-foreground hover:border-border/80 hover:bg-muted/30"
-              }`}
-            >
-              <Plus className="h-4 w-4" />
-              <span>Top 5 Priorities</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Unified Date & Priority Selection */}
-        <AnimatePresence initial={false}>
-          {(targetTodo || targetPriority || (targetTimetable && timetableScheduleType === "custom")) && (
-            <motion.div
-              className="relative z-30 pb-2"
-              initial={{ height: 0, opacity: 0, overflow: "hidden" }}
-              animate={{ height: "auto", opacity: 1, transitionEnd: { overflow: "visible" } }}
-              exit={{ height: 0, opacity: 0, overflow: "hidden" }}
-              transition={{ duration: 0.2, ease: "easeInOut" }}
-            >
-              <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-3">
-                <div className="space-y-1.5 animate-in fade-in duration-200">
-                  <label htmlFor="chooseDate" className="text-xs font-bold text-muted-foreground">
-                    Choose Date
-                  </label>
-                  <input
-                    id="chooseDate"
-                    type="date"
-                    required
-                    value={chooseDate}
-                    onChange={(e) => setChooseDate(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10"
-                  />
-                </div>
-
-                {targetPriority && (
-                  <>
-                    <div className="space-y-1.5 animate-in fade-in duration-200">
-                      <label htmlFor="priorityCategory" className="text-xs font-bold text-muted-foreground">
-                        Priority Category
-                      </label>
-                      <CustomSelect
-                        id="priorityCategory"
-                        value={priorityCategory}
-                        onChange={(val) => {
-                          setPriorityCategory(val)
-                          setPrioritySubCategory("")
-                        }}
-                        options={
-                          timetableCategories.length > 0
-                            ? timetableCategories.map((c) => ({ value: c.name, label: c.name }))
-                            : defaultFallbackCategories.map((catName) => ({ value: catName, label: catName }))
-                        }
-                        fullWidth
-                      />
-                    </div>
-
-                    {availablePrioritySubs.length > 0 && (
-                      <div className="space-y-1.5 animate-in fade-in duration-200">
-                        <label htmlFor="prioritySubCategory" className="text-xs font-bold text-muted-foreground">
-                          Priority Sub-category
-                        </label>
-                        <CustomSelect
-                          id="prioritySubCategory"
-                          value={prioritySubCategory}
-                          onChange={(val) => setPrioritySubCategory(val)}
-                          options={[
-                            { value: "", label: "None (No sub-category)" },
-                            ...availablePrioritySubs.map((sc) => ({ value: sc.name, label: sc.name }))
-                          ]}
-                          fullWidth
-                        />
-                      </div>
-                    )}
-                  </>
-                )}
-                {targetTodo && !targetPriority && (
-                  <>
-                    <div className="space-y-1.5 animate-in fade-in duration-200">
-                      <label htmlFor="todoCategory" className="text-xs font-bold text-muted-foreground">
-                        Task Category
-                      </label>
-                      <CustomSelect
-                        id="todoCategory"
-                        value={todoCategory}
-                        onChange={(val) => {
-                          setTodoCategory(val)
-                          setTodoSubCategory("")
-                        }}
-                        options={
-                          timetableCategories.length > 0
-                            ? timetableCategories.map((c) => ({ value: c.name, label: c.name }))
-                            : defaultFallbackCategories.map((catName) => ({ value: catName, label: catName }))
-                        }
-                        fullWidth
-                      />
-                    </div>
-
-                    {availableTodoSubs.length > 0 && (
-                      <div className="space-y-1.5 animate-in fade-in duration-200">
-                        <label htmlFor="todoSubCategory" className="text-xs font-bold text-muted-foreground">
-                          Task Sub-category
-                        </label>
-                        <CustomSelect
-                          id="todoSubCategory"
-                          value={todoSubCategory}
-                          onChange={(val) => setTodoSubCategory(val)}
-                          options={[
-                            { value: "", label: "None (No sub-category)" },
-                            ...availableTodoSubs.map((sc) => ({ value: sc.name, label: sc.name }))
-                          ]}
-                          fullWidth
-                        />
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Conditional Timetable Form Fields */}
-        <AnimatePresence initial={false}>
-          {targetTimetable && (
-            <motion.div
-              className="relative z-10"
-              initial={{ height: 0, opacity: 0, overflow: "hidden" }}
-              animate={{ height: "auto", opacity: 1, transitionEnd: { overflow: "visible" } }}
-              exit={{ height: 0, opacity: 0, overflow: "hidden" }}
-              transition={{ duration: 0.25, ease: "easeInOut" }}
-            >
-              <div className="border-t border-dashed border-border pt-4 mt-4 space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                  {/* Start Time */}
-                  <div className="space-y-1.5">
-                    <label htmlFor="startTime" className="text-xs font-bold text-muted-foreground">
-                      Start Time
-                    </label>
-                    <CustomTimePicker
-                      id="startTime"
-                      required={targetTimetable}
-                      value={timetableStartTime}
-                      onChange={(val) => setTimetableStartTime(val)}
-                    />
-                  </div>
-
-                  {/* Duration */}
-                  <div className="space-y-1.5">
-                    <label htmlFor="duration" className="text-xs font-bold text-muted-foreground">
-                      Duration (minutes)
-                    </label>
-                    <input
-                      id="duration"
-                      type="number"
-                      min="1"
-                      required={targetTimetable}
-                      value={timetableDuration}
-                      onChange={(e) => setTimetableDuration(e.target.value)}
-                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10"
-                    />
-                  </div>
-
-                  {/* End Time */}
-                  <div className="space-y-1.5">
-                    <label htmlFor="endTime" className="text-xs font-bold text-muted-foreground">
-                      End Time
-                    </label>
-                    <CustomTimePicker
-                      id="endTime"
-                      required={targetTimetable}
-                      value={timetableEndTime}
-                      onChange={(val) => setTimetableEndTime(val)}
-                    />
-                  </div>
-
-                  {/* Category */}
-                  <div className="space-y-1.5 animate-in fade-in duration-200">
-                    <label htmlFor="category" className="text-xs font-bold text-muted-foreground">
-                      Category
-                    </label>
-                    <CustomSelect
-                      id="category"
-                      value={timetableCategory}
-                      onChange={(val) => {
-                        setTimetableCategory(val)
-                        setTimetableSubCategory("")
-                      }}
-                      options={
-                        timetableCategories.length > 0
-                          ? timetableCategories.map((c) => ({ value: c.name, label: c.name }))
-                          : defaultFallbackCategories.map((catName) => ({ value: catName, label: catName }))
-                      }
-                      fullWidth
-                    />
-                  </div>
-
-                  {/* Sub-category */}
-                  {availableTimetableSubs.length > 0 && (
-                    <div className="space-y-1.5 animate-in fade-in duration-200">
-                      <label htmlFor="timetableSubCategory" className="text-xs font-bold text-muted-foreground">
-                        Sub-category
-                      </label>
-                      <CustomSelect
-                        id="timetableSubCategory"
-                        value={timetableSubCategory}
-                        onChange={(val) => setTimetableSubCategory(val)}
-                        options={[
-                          { value: "", label: "None (No sub-category)" },
-                          ...availableTimetableSubs.map((sc) => ({ value: sc.name, label: sc.name }))
-                        ]}
-                        fullWidth
-                      />
-                    </div>
-                  )}
-
-                  {/* Schedule Type */}
-                  <div className="space-y-1.5">
-                    <label htmlFor="scheduleType" className="text-xs font-bold text-muted-foreground">
-                      Schedule Type
-                    </label>
-                    <CustomSelect
-                      id="scheduleType"
-                      value={timetableScheduleType}
-                      onChange={(val) => setTimetableScheduleType(val as "custom" | "weekly" | "fixed")}
-                      options={[
-                        { value: "custom", label: "Specific Date (One-off)" },
-                        { value: "weekly", label: "Specific Day(s) (Weekly)" },
-                        { value: "fixed", label: "Every Day (Fixed)" },
-                      ]}
-                      fullWidth
-                    />
-                  </div>
-
-                  {/* Focus Task Toggle */}
-                  <div className="flex items-end pb-0.5 sm:col-span-2 md:col-span-1">
-                    <button
-                      type="button"
-                      onClick={() => setTimetableIsTodo(!timetableIsTodo)}
-                      className={`flex items-center justify-between w-full rounded-xl border px-3 py-2 transition-all duration-200 text-left h-[38px] cursor-pointer select-none ${
-                        timetableIsTodo
-                          ? "border-primary/50 bg-primary/10 text-primary shadow-sm"
-                          : "border-border bg-card/25 hover:border-border/80 hover:bg-card/40 text-muted-foreground"
-                      }`}
-                    >
-                      <div className="flex flex-col justify-center min-w-0">
-                        <span className={`text-xs font-bold leading-tight ${timetableIsTodo ? "text-primary" : "text-foreground"}`}>
-                          To-Do / Focus Task
-                        </span>
-                        <span className="text-label opacity-70 leading-tight truncate">
-                          Integrate in Pomodoro
-                        </span>
-                      </div>
-                      <div
-                        className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out px-0.5 ${
-                          timetableIsTodo ? "bg-primary" : "bg-secondary"
-                        }`}
-                      >
-                        <span
-                          className={`pointer-events-none inline-block h-3 w-3 transform rounded-full bg-primary-foreground shadow transition duration-200 ease-in-out ${
-                            timetableIsTodo ? "translate-x-3" : "translate-x-0"
-                          }`}
-                        />
-                      </div>
-                    </button>
-                  </div>
-
-                  {/* Weekly Day Selection (Checklist) */}
-                  {timetableScheduleType === "weekly" && (
-                    <div className="sm:col-span-2 md:col-span-3 pt-1 animate-in fade-in duration-200">
-                      <DayOfWeekChecklist
-                        selectedDays={timetableDaysOfWeek ?? (timetableDayOfWeek !== undefined ? [timetableDayOfWeek] : [1])}
-                        onChange={(days) => {
-                          if (setTimetableDaysOfWeek) {
-                            setTimetableDaysOfWeek(days)
-                          }
-                          if (days.length > 0 && setTimetableDayOfWeek) {
-                            setTimetableDayOfWeek(days[0])
-                          }
-                        }}
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-
-
-        {/* Error Messages */}
         {combinedErrorMsg && (
-          <p className="text-xs text-destructive flex items-center gap-1 font-semibold">
+          <p className="flex items-center gap-1 text-xs font-semibold text-destructive">
             <AlertCircle className="h-3.5 w-3.5" />
             {combinedErrorMsg}
           </p>
         )}
 
-        {/* Submit and Cancel Buttons */}
-        <div className="sticky bottom-0 z-20 -mx-4 -mb-4 sm:-mx-6 sm:-mb-6 mt-2 flex items-center justify-end gap-3 border-t border-border/40 bg-card/95 dark:bg-card/90 px-4 py-3 backdrop-blur-md sm:relative sm:bottom-auto sm:z-auto sm:mx-0 sm:mb-0 sm:mt-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:pt-2 sm:backdrop-blur-none">
+        <div className="sticky bottom-0 z-20 flex items-center justify-end gap-3 px-4 py-3 mt-2 -mx-4 -mb-4 border-t sm:-mx-6 sm:-mb-6 border-border/40 backdrop-blur-md sm:relative sm:bottom-auto sm:z-auto sm:mx-0 sm:mb-0 sm:mt-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:pt-2 sm:backdrop-blur-none">
           {onClose && (
             <button
               type="button"
@@ -601,20 +325,21 @@ export function AddDailyEntryCard({
             disabled={
               isPendingCombined ||
               !entryTitle.trim() ||
-              (!targetTimetable && !targetTodo && !targetPriority) ||
-              (targetTimetable && timetableScheduleType === "weekly" && (timetableDaysOfWeek?.length ?? (timetableDayOfWeek !== undefined ? 1 : 0)) === 0)
+              (timetableScheduleType === "weekly" &&
+                primaryDaysOfWeek.length === 0) ||
+              hasInvalidExtraRow
             }
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/95 disabled:opacity-50 disabled:cursor-not-allowed hover:scale-[1.02] active:scale-95 cursor-pointer"
           >
             {isPendingCombined ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin animate-duration-1000" />
-                <span>Saving item...</span>
+                <Loader2 className="w-4 h-4 animate-spin animate-duration-1000" />
+                <span>Saving schedule...</span>
               </>
             ) : (
               <>
                 <Plus className="h-4 w-4 stroke-[2.5]" />
-                <span>Add to Flow</span>
+                <span>Add to Schedule</span>
               </>
             )}
           </button>
