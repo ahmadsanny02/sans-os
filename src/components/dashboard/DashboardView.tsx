@@ -16,18 +16,11 @@ export function DashboardPageView(): React.JSX.Element {
     <DashboardView
       activeDateStr={dashboardData.activeDateStr}
       greeting={dashboardData.greeting}
-      priorities={dashboardData.priorities}
-      prioritiesLoading={dashboardData.prioritiesLoading}
-      prioritiesError={dashboardData.prioritiesError}
-      handleTogglePriority={dashboardData.handleTogglePriority}
-      pendingPriorityIds={dashboardData.pendingPriorityIds}
       todos={dashboardData.todos}
       todosLoading={dashboardData.todosLoading}
       todosError={dashboardData.todosError}
       handleToggleTodo={dashboardData.handleToggleTodo}
-      handlePromoteTodoToPriority={dashboardData.handlePromoteTodoToPriority}
       pendingTodoIds={dashboardData.pendingTodoIds}
-      promotingTodoIds={dashboardData.promotingTodoIds}
       habits={dashboardData.habits}
       habitsLoading={dashboardData.habitsLoading}
       habitsError={dashboardData.habitsError}
