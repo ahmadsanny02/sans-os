@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from "react"
+import React, { useEffect, useState } from "react"
 import { VocabularyLog, DialogueLog, Formula } from "@/hooks/useLanguage"
 import {
   Plus,
@@ -10,9 +10,11 @@ import {
   Eye,
   EyeOff,
   MessageSquare,
-  Sparkles,
 } from "lucide-react"
 import { GridCardSkeleton } from "@/components/ui/Skeletons"
+import { SearchableFormulaPicker } from "./SearchableFormulaPicker"
+import { SearchableVocabPicker } from "./SearchableVocabPicker"
+import { DialogueHistoryList } from "./DialogueHistoryList"
 
 interface DialoguePracticeViewProps {
   vocabList: VocabularyLog[]
@@ -124,9 +126,6 @@ export function DialoguePracticeView({
   dialogueCreatePending,
   dialogueDeletePending,
 }: DialoguePracticeViewProps) {
-  const dropdownRef = useRef<HTMLDivElement>(null)
-  const dialogueFormulaDropdownRef = useRef<HTMLDivElement>(null)
-
   const [localDialogueEngQ, setLocalDialogueEngQ] = useState("")
   const [localDialogueTransQ, setLocalDialogueTransQ] = useState("")
   const [localDialogueEngA, setLocalDialogueEngA] = useState("")
@@ -171,20 +170,6 @@ export function DialoguePracticeView({
     })
     setExtraDialogueRows([])
   }
-
-  // Close dropdown on outside click
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setShowDialogueVocabDropdown(false)
-      }
-      if (dialogueFormulaDropdownRef.current && !dialogueFormulaDropdownRef.current.contains(event.target as Node)) {
-        setShowDialogueFormulaDropdown(false)
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside)
-    return () => document.removeEventListener("mousedown", handleClickOutside)
-  }, [setShowDialogueVocabDropdown, setShowDialogueFormulaDropdown])
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -302,211 +287,57 @@ export function DialoguePracticeView({
               </button>
             </div>
 
-            {/* Conditional Fields for Formula-Based Practice */}
             {dialoguePracticeMode === "formula" && (
               <div className="space-y-4 border-b border-border/40 pb-4 animate-in fade-in duration-200">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  {/* Searchable autocomplete select formula */}
-                  <div className="space-y-1.5 relative" ref={dialogueFormulaDropdownRef}>
-                    <label className="text-xs font-bold text-muted-foreground">
-                      Search & Select Formula *
-                    </label>
-                    {filteredDialogueFormulaList.length === 0 && searchDialogueFormulaQuery === "" ? (
-                      <div className="text-xs border border-destructive/25 bg-destructive/5 text-destructive rounded-xl p-2.5 flex items-center gap-1.5">
-                        <AlertCircle className="h-4 w-4 shrink-0" />
-                        No formulas found. Add formulas in the Formula List tab first.
-                      </div>
-                    ) : (
-                      <>
-                        <div className="relative">
-                          <input
-                            type="text"
-                            value={searchDialogueFormulaQuery}
-                            onFocus={() => setShowDialogueFormulaDropdown(true)}
-                            onChange={(e) => {
-                              setSearchDialogueFormulaQuery(e.target.value)
-                              setSelectedDialogueFormulaId("") // Clear selection while typing
-                              setShowDialogueFormulaDropdown(true)
-                            }}
-                            placeholder="Search registered formulas..."
-                            className="w-full rounded-xl border border-border/60 bg-background px-3 py-1.5 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10"
-                          />
-                          {selectedDialogueFormulaId && (
-                            <span 
-                              className="absolute right-3 top-1/2 -translate-y-1/2 flex h-2 w-2 rounded-full bg-primary animate-pulse" 
-                              title="Formula Selected" 
-                            />
-                          )}
-                        </div>
+                  <SearchableFormulaPicker
+                    query={searchDialogueFormulaQuery}
+                    onQueryChange={setSearchDialogueFormulaQuery}
+                    selectedId={selectedDialogueFormulaId}
+                    onSelect={(f) => {
+                      setSelectedDialogueFormulaId(f.id)
+                      setSearchDialogueFormulaQuery(`${f.name} (${f.formula})`)
+                    }}
+                    onClearSelection={() => setSelectedDialogueFormulaId("")}
+                    isOpen={showDialogueFormulaDropdown}
+                    setIsOpen={setShowDialogueFormulaDropdown}
+                    formulas={filteredDialogueFormulaList}
+                  />
 
-                        {showDialogueFormulaDropdown && (
-                          <div className="absolute z-30 w-full mt-1.5 max-h-48 overflow-y-auto rounded-xl border border-border/40 bg-popover text-popover-foreground shadow-md outline-none animate-in fade-in slide-in-from-top-1 duration-150">
-                            {filteredDialogueFormulaList.length === 0 ? (
-                              <div className="px-3 py-2 text-xs text-muted-foreground">
-                                No matching formulas found
-                              </div>
-                            ) : (
-                              filteredDialogueFormulaList.map((f) => (
-                                <button
-                                  key={f.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedDialogueFormulaId(f.id)
-                                    setSearchDialogueFormulaQuery(`${f.name} (${f.formula})`)
-                                    setShowDialogueFormulaDropdown(false)
-                                  }}
-                                  className={`w-full text-left px-3 py-1.5 text-xs hover:bg-accent hover:text-accent-foreground transition-colors flex items-center justify-between cursor-pointer ${
-                                    selectedDialogueFormulaId === f.id ? "bg-accent/40 font-bold" : ""
-                                  }`}
-                                >
-                                  <span className="font-semibold">{f.name}</span>
-                                  <span className="text-xs text-muted-foreground italic font-mono max-w-[120px] truncate">
-                                    {f.formula}
-                                  </span>
-                                </button>
-                              ))
-                            )}
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
-
-                  {/* Optional Vocab Selector */}
-                  <div className="space-y-1.5 relative" ref={dropdownRef}>
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-bold text-muted-foreground">
-                        Select Word (Optional)
-                      </label>
-                      {selectedDialogueVocabId && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedDialogueVocabId("")
-                            setSearchDialogueVocabQuery("")
-                          }}
-                          className="text-xs text-destructive hover:underline font-semibold cursor-pointer"
-                        >
-                          Clear Selection
-                        </button>
-                      )}
-                    </div>
-                    {vocabList.length === 0 ? (
-                      <div className="text-xs border border-border/40 bg-muted/20 text-muted-foreground rounded-xl p-2.5 flex items-center gap-1.5">
-                        <AlertCircle className="h-4 w-4 shrink-0" />
-                        No vocabulary found. You can still save dialogue with just the formula.
-                      </div>
-                    ) : (
-                      <>
-                        <div className="relative">
-                          <input
-                            type="text"
-                            value={searchDialogueVocabQuery}
-                            onFocus={() => setShowDialogueVocabDropdown(true)}
-                            onChange={(e) => {
-                              setSearchDialogueVocabQuery(e.target.value)
-                              setSelectedDialogueVocabId("") // Clear selection while typing
-                              setShowDialogueVocabDropdown(true)
-                            }}
-                            placeholder="Type to filter vocabulary..."
-                            className="w-full rounded-xl border border-border/60 bg-background px-3 py-1.5 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10"
-                          />
-                          {selectedDialogueVocabId && (
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" title="Word Linked" />
-                          )}
-                        </div>
-
-                        {showDialogueVocabDropdown && (
-                          <div className="absolute z-30 w-full mt-1.5 max-h-48 overflow-y-auto rounded-xl border border-border/40 bg-popover text-popover-foreground shadow-md outline-none animate-in fade-in slide-in-from-top-1 duration-150">
-                            {filteredDialogueVocabList.length === 0 ? (
-                              <div className="px-3 py-2 text-xs text-muted-foreground">
-                                No matching vocabulary found
-                              </div>
-                            ) : (
-                              filteredDialogueVocabList.map((v) => (
-                                <button
-                                  key={v.id}
-                                  type="button"
-                                  onClick={() => handleSelectDialogueVocab(v.id, v.word)}
-                                  className={`w-full text-left px-3 py-1.5 text-xs hover:bg-accent hover:text-accent-foreground transition-colors flex items-center justify-between cursor-pointer ${
-                                    selectedDialogueVocabId === v.id ? "bg-accent/40 font-bold" : ""
-                                  }`}
-                                >
-                                  <span>{v.word}</span>
-                                  <span className="text-xs text-muted-foreground italic max-w-[120px] truncate">{v.translation}</span>
-                                </button>
-                              ))
-                            )}
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
+                  <SearchableVocabPicker
+                    label="Select Word (Optional)"
+                    optional={true}
+                    emptyMessage="No vocabulary found. You can still save dialogue with just the formula."
+                    query={searchDialogueVocabQuery}
+                    onQueryChange={setSearchDialogueVocabQuery}
+                    selectedId={selectedDialogueVocabId}
+                    onSelect={handleSelectDialogueVocab}
+                    onClearSelection={() => setSelectedDialogueVocabId("")}
+                    isOpen={showDialogueVocabDropdown}
+                    setIsOpen={setShowDialogueVocabDropdown}
+                    totalVocabCount={vocabList.length}
+                    filteredVocabList={filteredDialogueVocabList}
+                  />
                 </div>
               </div>
             )}
 
-            {/* Conditional Fields for Vocabulary Practice */}
             {dialoguePracticeMode === "vocab" && (
-              <div className="space-y-1.5 relative max-w-md" ref={dropdownRef}>
-                <label className="text-xs font-bold text-muted-foreground">
-                  Search & Select Vocabulary Word *
-                </label>
-                {vocabList.length === 0 ? (
-                  <div className="text-xs border border-destructive/25 bg-destructive/5 text-destructive rounded-xl p-2.5 flex items-center gap-1.5">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    No vocabulary found. Please register vocabulary logs first.
-                  </div>
-                ) : (
-                  <>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        value={searchDialogueVocabQuery}
-                        onFocus={() => setShowDialogueVocabDropdown(true)}
-                        onChange={(e) => {
-                          setSearchDialogueVocabQuery(e.target.value)
-                          setSelectedDialogueVocabId("") // Clear selection while typing
-                          setShowDialogueVocabDropdown(true)
-                        }}
-                        placeholder="Search vocabulary logs..."
-                        className="w-full rounded-xl border border-border/60 bg-background px-3 py-1.5 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10"
-                      />
-                      {selectedDialogueVocabId && (
-                        <span 
-                          className="absolute right-3 top-1/2 -translate-y-1/2 flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" 
-                          title="Vocabulary Word Selected" 
-                        />
-                      )}
-                    </div>
-
-                    {showDialogueVocabDropdown && (
-                      <div className="absolute z-30 w-full mt-1.5 max-h-48 overflow-y-auto rounded-xl border border-border/40 bg-popover text-popover-foreground shadow-md outline-none animate-in fade-in slide-in-from-top-1 duration-150">
-                        {filteredDialogueVocabList.length === 0 ? (
-                          <div className="px-3 py-2 text-xs text-muted-foreground">
-                            No matching vocabulary found
-                          </div>
-                        ) : (
-                          filteredDialogueVocabList.map((v) => (
-                            <button
-                              key={v.id}
-                              type="button"
-                              onClick={() => handleSelectDialogueVocab(v.id, v.word)}
-                              className={`w-full text-left px-3 py-1.5 text-xs hover:bg-accent hover:text-accent-foreground transition-colors flex items-center justify-between cursor-pointer ${
-                                selectedDialogueVocabId === v.id ? "bg-accent/40 font-bold" : ""
-                              }`}
-                            >
-                              <span>{v.word}</span>
-                              <span className="text-xs text-muted-foreground italic max-w-[120px] truncate">
-                                {v.translation}
-                              </span>
-                            </button>
-                          ))
-                        )}
-                      </div>
-                    )}
-                  </>
-                )}
+              <div className="max-w-md">
+                <SearchableVocabPicker
+                  label="Search & Select Vocabulary Word *"
+                  optional={false}
+                  emptyMessage="No vocabulary found. Please register vocabulary logs first."
+                  query={searchDialogueVocabQuery}
+                  onQueryChange={setSearchDialogueVocabQuery}
+                  selectedId={selectedDialogueVocabId}
+                  onSelect={handleSelectDialogueVocab}
+                  onClearSelection={() => setSelectedDialogueVocabId("")}
+                  isOpen={showDialogueVocabDropdown}
+                  setIsOpen={setShowDialogueVocabDropdown}
+                  totalVocabCount={vocabList.length}
+                  filteredVocabList={filteredDialogueVocabList}
+                />
               </div>
             )}
 
@@ -723,286 +554,20 @@ export function DialoguePracticeView({
             <AlertCircle className="h-6 w-6" />
             <span>Error loading dialogue logs. Please reload the page.</span>
           </div>
-        ) : dialogueActiveHistoryTab === "vocab" ? (
-          // ==================== VOCAB-BASED DIALOGUE HISTORY ====================
-          filteredVocabDialogueHistory.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border/40 py-16 text-center text-sm text-muted-foreground bg-card/10 select-none animate-in fade-in duration-200">
-              {searchQueryDialogue ? (
-                <>
-                  <AlertCircle className="mx-auto h-8 w-8 text-muted-foreground/60 mb-2" />
-                  <p className="font-bold">No results found</p>
-                  <p className="text-xs text-muted-foreground/80 mt-1">
-                    Try adjusting your search keywords.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="mx-auto h-8 w-8 text-primary/60 mb-2 animate-pulse" />
-                  <p className="font-bold">No vocab-based dialogue practices yet</p>
-                  <p className="text-xs text-muted-foreground/80 mt-1 max-w-xs mx-auto">
-                    Click &quot;Add Dialogue&quot; above and write a vocab-based Q&A conversation practice.
-                  </p>
-                </>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-4 animate-in fade-in duration-300">
-              {filteredVocabDialogueHistory.map((log) => {
-                const isRevealed = !!revealedDialogueTranslationIds[log.id]
-                return (
-                  <div
-                    key={log.id}
-                    className="group rounded-2xl border border-border/60 bg-card/40 dark:bg-card/20 p-5 shadow-sm hover:bg-card/65 hover:border-primary/20 transition-all duration-200 backdrop-blur-md relative"
-                  >
-                    {/* Log Header Actions */}
-                    <div className="flex items-center justify-between mb-4 border-b border-border/40 pb-2.5">
-                      <div className="flex items-center gap-2">
-                        <span className="bg-primary/10 dark:bg-primary/20 text-primary border border-primary/20 rounded-xl px-2.5 py-1 text-xs font-bold flex items-center gap-1.5">
-                          <BookOpen className="h-3.5 w-3.5" />
-                          Word: {log.vocabWord}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity">
-                        <button
-                          onClick={() => toggleDialogueTranslation(log.id)}
-                          title={isRevealed ? "Hide translations" : "Reveal translations"}
-                          className="p-1.5 rounded-xl hover:bg-secondary text-muted-foreground hover:text-foreground transition-all cursor-pointer"
-                        >
-                          {isRevealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                        </button>
-                        <button
-                          onClick={() => handleDeleteDialogue(log.id, log.vocabWord || "")}
-                          disabled={dialogueDeletePending}
-                          title="Delete dialogue log"
-                          className="p-1.5 rounded-xl hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-all disabled:opacity-50 cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Chat Bubble Conversational Script */}
-                    <div className="space-y-4">
-                      {/* Speaker A */}
-                      <div className="flex flex-col items-start space-y-1 max-w-[85%]">
-                        <div className="flex items-center gap-1.5 ml-1">
-                          <span className="text-xs font-extrabold text-primary uppercase tracking-wide">
-                            User A
-                          </span>
-                        </div>
-                        <div className="bg-primary/[0.07] dark:bg-primary/[0.12] border border-primary/15 rounded-2xl rounded-tl-none px-4 py-3 text-left">
-                          <p className="text-sm font-semibold text-foreground leading-relaxed">
-                            {log.englishQuestion}
-                          </p>
-                          {isRevealed && (
-                            <div className="mt-2.5 pt-2 border-t border-primary/10 dark:border-primary/20 space-y-2 animate-in fade-in duration-200">
-                              <div>
-                                <span className="text-micro font-black uppercase tracking-wider text-muted-foreground block mb-0.5">
-                                  Manual Translation
-                                </span>
-                                <p className="text-xs text-muted-foreground italic font-semibold">
-                                  {log.indonesianQuestion}
-                                </p>
-                              </div>
-                              {log.autoTranslationQuestion && (
-                                <div className="border-t border-dotted border-primary/10 dark:border-primary/20 pt-1">
-                                  <span className="text-micro font-black uppercase tracking-wider text-muted-foreground block mb-0.5">
-                                    Google Translation
-                                  </span>
-                                  <p className="text-xs text-muted-foreground/80 italic">
-                                    {log.autoTranslationQuestion}
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Speaker B */}
-                      <div className="flex flex-col items-end space-y-1 ml-auto max-w-[85%]">
-                        <div className="flex items-center gap-1.5 mr-1">
-                          <span className="text-xs font-extrabold text-emerald-500 uppercase tracking-wide">
-                            User B
-                          </span>
-                        </div>
-                        <div className="bg-emerald-500/[0.07] dark:bg-emerald-500/[0.12] border border-emerald-500/15 rounded-2xl rounded-tr-none px-4 py-3 text-left">
-                          <p className="text-sm font-semibold text-foreground leading-relaxed">
-                            {log.englishAnswer}
-                          </p>
-                          {isRevealed && (
-                            <div className="mt-2.5 pt-2 border-t border-emerald-500/10 dark:border-emerald-500/20 space-y-2 animate-in fade-in duration-200">
-                              <div>
-                                <span className="text-micro font-black uppercase tracking-wider text-muted-foreground block mb-0.5">
-                                  Manual Translation
-                                </span>
-                                <p className="text-xs text-muted-foreground italic font-semibold">
-                                  {log.indonesianAnswer}
-                                </p>
-                              </div>
-                              {log.autoTranslationAnswer && (
-                                <div className="border-t border-dotted border-emerald-500/10 dark:border-emerald-500/20 pt-1">
-                                  <span className="text-micro font-black uppercase tracking-wider text-muted-foreground block mb-0.5">
-                                    Google Translation
-                                  </span>
-                                  <p className="text-xs text-muted-foreground/80 italic">
-                                    {log.autoTranslationAnswer}
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )
         ) : (
-          // ==================== FORMULA-BASED DIALOGUE HISTORY ====================
-          filteredFormulaDialogueHistory.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border/40 py-16 text-center text-sm text-muted-foreground bg-card/10 select-none animate-in fade-in duration-200">
-              {searchQueryDialogue ? (
-                <>
-                  <AlertCircle className="mx-auto h-8 w-8 text-muted-foreground/60 mb-2" />
-                  <p className="font-bold">No results found</p>
-                  <p className="text-xs text-muted-foreground/80 mt-1">
-                    Try adjusting your search keywords.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="mx-auto h-8 w-8 text-primary/60 mb-2 animate-pulse" />
-                  <p className="font-bold">No formula-based dialogue practices yet</p>
-                  <p className="text-xs text-muted-foreground/80 mt-1 max-w-xs mx-auto">
-                    Click &quot;Add Dialogue&quot; above and write a formula-based Q&A conversation practice.
-                  </p>
-                </>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-4 animate-in fade-in duration-300">
-              {filteredFormulaDialogueHistory.map((log) => {
-                const isRevealed = !!revealedDialogueTranslationIds[log.id]
-                return (
-                  <div
-                    key={log.id}
-                    className="group rounded-2xl border border-border/60 bg-card/40 dark:bg-card/20 p-5 shadow-sm hover:bg-card/65 hover:border-primary/20 transition-all duration-200 backdrop-blur-md relative"
-                  >
-                    {/* Log Header Actions */}
-                    <div className="flex items-center justify-between mb-4 border-b border-border/40 pb-2.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="bg-primary/10 text-primary border border-primary/20 rounded-xl px-2.5 py-1 text-xs font-bold flex items-center gap-1.5">
-                          <MessageSquare className="h-3.5 w-3.5" />
-                          Formula: {log.formula}
-                        </span>
-                        {log.vocabWord && (
-                          <span className="bg-primary/10 dark:bg-primary/20 text-primary border border-primary/20 rounded-xl px-2.5 py-1 text-xs font-bold flex items-center gap-1.5">
-                            <BookOpen className="h-3.5 w-3.5" />
-                            Word: {log.vocabWord}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity">
-                        <button
-                          onClick={() => toggleDialogueTranslation(log.id)}
-                          title={isRevealed ? "Hide translations" : "Reveal translations"}
-                          className="p-1.5 rounded-xl hover:bg-secondary text-muted-foreground hover:text-foreground transition-all cursor-pointer"
-                        >
-                          {isRevealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                        </button>
-                        <button
-                          onClick={() => handleDeleteDialogue(log.id, log.formula || "")}
-                          disabled={dialogueDeletePending}
-                          title="Delete dialogue log"
-                          className="p-1.5 rounded-xl hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-all disabled:opacity-50 cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Chat Bubble Conversational Script */}
-                    <div className="space-y-4">
-                      {/* Speaker A */}
-                      <div className="flex flex-col items-start space-y-1 max-w-[85%]">
-                        <div className="flex items-center gap-1.5 ml-1">
-                          <span className="text-xs font-extrabold text-primary uppercase tracking-wide">
-                            User A
-                          </span>
-                        </div>
-                        <div className="bg-primary/[0.07] dark:bg-primary/[0.12] border border-primary/15 rounded-2xl rounded-tl-none px-4 py-3 text-left">
-                          <p className="text-sm font-semibold text-foreground leading-relaxed">
-                            {log.englishQuestion}
-                          </p>
-                          {isRevealed && (
-                            <div className="mt-2.5 pt-2 border-t border-primary/10 dark:border-primary/20 space-y-2 animate-in fade-in duration-200">
-                              <div>
-                                <span className="text-micro font-black uppercase tracking-wider text-muted-foreground block mb-0.5">
-                                  Manual Translation
-                                </span>
-                                <p className="text-xs text-muted-foreground italic font-semibold">
-                                  {log.indonesianQuestion}
-                                </p>
-                              </div>
-                              {log.autoTranslationQuestion && (
-                                <div className="border-t border-dotted border-primary/10 dark:border-primary/20 pt-1">
-                                  <span className="text-micro font-black uppercase tracking-wider text-muted-foreground block mb-0.5">
-                                    Google Translation
-                                  </span>
-                                  <p className="text-xs text-muted-foreground/80 italic">
-                                    {log.autoTranslationQuestion}
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Speaker B */}
-                      <div className="flex flex-col items-end space-y-1 ml-auto max-w-[85%]">
-                        <div className="flex items-center gap-1.5 mr-1">
-                          <span className="text-xs font-extrabold text-emerald-500 uppercase tracking-wide">
-                            User B
-                          </span>
-                        </div>
-                        <div className="bg-emerald-500/[0.07] dark:bg-emerald-500/[0.12] border border-emerald-500/15 rounded-2xl rounded-tr-none px-4 py-3 text-left">
-                          <p className="text-sm font-semibold text-foreground leading-relaxed">
-                            {log.englishAnswer}
-                          </p>
-                          {isRevealed && (
-                            <div className="mt-2.5 pt-2 border-t border-emerald-500/10 dark:border-emerald-500/20 space-y-2 animate-in fade-in duration-200">
-                              <div>
-                                <span className="text-micro font-black uppercase tracking-wider text-muted-foreground block mb-0.5">
-                                  Manual Translation
-                                </span>
-                                <p className="text-xs text-muted-foreground italic font-semibold">
-                                  {log.indonesianAnswer}
-                                </p>
-                              </div>
-                              {log.autoTranslationAnswer && (
-                                <div className="border-t border-dotted border-emerald-500/10 dark:border-emerald-500/20 pt-1">
-                                  <span className="text-micro font-black uppercase tracking-wider text-muted-foreground block mb-0.5">
-                                    Google Translation
-                                  </span>
-                                  <p className="text-xs text-muted-foreground/80 italic">
-                                    {log.autoTranslationAnswer}
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )
+          <DialogueHistoryList
+            mode={dialogueActiveHistoryTab}
+            logs={
+              dialogueActiveHistoryTab === "vocab"
+                ? filteredVocabDialogueHistory
+                : filteredFormulaDialogueHistory
+            }
+            searchQuery={searchQueryDialogue}
+            revealedIds={revealedDialogueTranslationIds}
+            deletePending={dialogueDeletePending}
+            onToggleReveal={toggleDialogueTranslation}
+            onDelete={handleDeleteDialogue}
+          />
         )}
       </div>
 
