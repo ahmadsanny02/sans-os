@@ -34,6 +34,7 @@ export interface GoogleCalendarEvent {
   status?: string
   summary?: string
   description?: string
+  location?: string
   htmlLink?: string
   updated?: string
   start?: {
@@ -214,6 +215,7 @@ export function buildGoogleEventPayload(
     category?: string | null
     subCategory?: string | null
     link?: string | null
+    location?: string | null
   },
   timeZone: string
 ): Record<string, unknown> {
@@ -229,6 +231,7 @@ export function buildGoogleEventPayload(
 
   return {
     summary: block.title,
+    location: block.location || undefined,
     description: descriptionParts.length > 0 ? descriptionParts.join("\n") : undefined,
     start: {
       dateTime: `${block.date}T${normalizeTimeToHms(block.startTime)}`,
