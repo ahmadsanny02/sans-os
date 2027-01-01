@@ -17,6 +17,7 @@ export interface DailyTodo {
   category: string
   subCategory: string | null
   link: string | null
+  location?: string | null
   rolloverCount: number
   createdAt: string
 }
@@ -36,6 +37,7 @@ export interface CreateDailyTodoInput {
   date: string
   text: string
   link?: string
+  location?: string | null
   category?: string
   subCategory?: string | null
 }
@@ -49,6 +51,7 @@ export interface UpdateDailyTodoInput {
   id: string
   text?: string
   link?: string
+  location?: string | null
   completed?: boolean
   category?: string
   subCategory?: string | null
