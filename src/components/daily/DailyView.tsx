@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useState, useSyncExternalStore } from "react"
 import { useDailyPage } from "@/hooks/useDailyPage"
 import { useAutoGoogleCalendarSync } from "@/hooks/useGoogleCalendar"
 import { AddDailyEntryCard } from "./ui/AddDailyEntryCard"
@@ -18,6 +18,11 @@ export function DailyView(): React.JSX.Element {
   const googleSync = useAutoGoogleCalendarSync()
   const { baseDate, handlePrevDay, handleNextDay, handleGoToToday } = dailyData
   const [showAddForm, setShowAddForm] = useState(false)
+  const isClient = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  )
 
   // Update document title for client-side SEO
   useEffect(() => {
@@ -33,7 +38,10 @@ export function DailyView(): React.JSX.Element {
           <div className="flex items-center gap-1.5 mt-1">
             <Calendar className="h-4 w-4 text-primary" />
             <span>
-              Active Date: <span className="font-semibold text-foreground" suppressHydrationWarning>{format(baseDate, "MMMM d, yyyy")}</span>
+              Active Date:{" "}
+              <span className="font-semibold text-foreground">
+                {isClient ? format(baseDate, "MMMM d, yyyy") : "..."}
+              </span>
             </span>
           </div>
         }
