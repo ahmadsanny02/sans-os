@@ -1,12 +1,11 @@
 "use client"
 
 import React from "react"
-import { Priority } from "@/hooks/useDaily"
 import { DailyTodo } from "@/hooks/useDailyLogs"
 import { TimetableBlock } from "@/hooks/useDaily"
 import { DashboardWidget } from "./DashboardWidget"
-import { PrioritiesWidget } from "./PrioritiesWidget"
 import { TodosWidget } from "./TodosWidget"
+import { HabitsWidget } from "./HabitsWidget"
 import { TimetableWidget } from "./TimetableWidget"
 import { MemoryBoxWidget } from "./MemoryBoxWidget"
 import { PomodoroWidget } from "./PomodoroWidget"
@@ -23,21 +22,13 @@ import {
 interface DashboardViewProps {
   activeDateStr: string
   greeting: string
-  // Priorities
-  priorities: Priority[]
-  prioritiesLoading: boolean
-  prioritiesError: boolean
-  handleTogglePriority: (id: string, completed: boolean) => void
-  pendingPriorityIds?: string[]
-  // Checklist/Todos
+  // Today's To-Do (Tasks)
   todos: DailyTodo[]
   todosLoading: boolean
   todosError: boolean
   handleToggleTodo: (id: string, completed: boolean) => void
-  handlePromoteTodoToPriority?: (todo: DailyTodo) => Promise<void>
   pendingTodoIds?: string[]
-  promotingTodoIds?: string[]
-  // Habits
+  // Daily Checklist (Habits)
   habits: { id: string; name: string; completed: boolean; isHabit: true }[]
   habitsLoading: boolean
   habitsError: boolean
@@ -57,18 +48,11 @@ interface DashboardViewProps {
 export function DashboardView({
   activeDateStr,
   greeting,
-  priorities,
-  prioritiesLoading,
-  prioritiesError,
-  handleTogglePriority,
-  pendingPriorityIds = [],
   todos,
   todosLoading,
   todosError,
   handleToggleTodo,
-  handlePromoteTodoToPriority,
   pendingTodoIds = [],
-  promotingTodoIds = [],
   habits,
   habitsLoading,
   habitsError,
@@ -147,25 +131,19 @@ export function DashboardView({
 
       {/* Widgets Workspace */}
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left Column (lg:col-span-5) - Priorities & Checklist */}
+        {/* Left Column (lg:col-span-5) - Today's To-Do & Daily Checklist (Habits) */}
         <div className="lg:col-span-5 flex flex-col gap-6">
-          <PrioritiesWidget
-            priorities={priorities}
-            isLoading={prioritiesLoading}
-            isError={prioritiesError}
-            handleToggle={handleTogglePriority}
-            pendingPriorityIds={pendingPriorityIds}
-          />
           <TodosWidget
             todos={todos}
-            isLoading={todosLoading || habitsLoading}
+            isLoading={todosLoading}
             todosError={todosError}
-            habitsError={habitsError}
             handleToggle={handleToggleTodo}
-            handlePromoteTodoToPriority={handlePromoteTodoToPriority}
             pendingTodoIds={pendingTodoIds}
-            promotingTodoIds={promotingTodoIds}
+          />
+          <HabitsWidget
             habits={habits}
+            isLoading={habitsLoading}
+            isError={habitsError}
             handleToggleHabit={handleToggleHabit}
             pendingHabitIds={pendingHabitIds}
           />
