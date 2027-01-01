@@ -5,19 +5,12 @@ import React, { useState, useEffect, useMemo, useRef } from "react"
 import { parsePicUrls, serializePicUrls } from "@/lib/utils"
 import { useWorkspaceStore } from "@/store/workspaceStore"
 import {
-  usePrioritiesQuery,
-  useCreatePriorityMutation,
-  useTogglePriorityMutation,
-  useDeletePriorityMutation,
-  useUpdatePriorityMutation,
   useTimetableQuery,
   useCreateTimetableBlockMutation,
   useDeleteTimetableBlockMutation,
   useUpdateTimetableBlockMutation,
-  usePendingPriorityIds,
 } from "@/hooks/useDaily"
 import {
-  DailyTodo,
   useDailyTodosQuery,
   useCreateDailyTodoMutation,
   useToggleDailyTodoMutation,
@@ -37,6 +30,23 @@ import { confirmDestructive, showError, showSuccessToast } from "@/lib/sweetaler
 import { useCategories } from "@/hooks/useCategories"
 
 type TabType = "journal" | "gratitude" | "notes"
+
+export interface ExtraDailyFlowRow {
+  id: string
+  date: string
+  startTime: string
+  endTime: string
+  duration: string
+  title: string
+  entryType: "online" | "offline"
+  link: string
+  location: string
+  category: string
+  subCategory: string
+  scheduleType: "custom" | "weekly" | "fixed"
+  isTodo: boolean
+  daysOfWeek: number[]
+}
 
 function timeToMinutes(t: string): number {
   const [h, m] = t.split(":").map(Number)
@@ -60,14 +70,14 @@ export function useDailyPage() {
 
   // Unified form states
   const [entryTitle, setEntryTitle] = useState("")
+  const [entryType, setEntryType] = useState<"online" | "offline">("online")
   const [entryLink, setEntryLink] = useState("")
-  const [targetTimetable, setTargetTimetable] = useState(false)
-  const [targetTodo, setTargetTodo] = useState(false)
-  const [targetPriority, setTargetPriority] = useState(false)
-  const [todoCategory, setTodoCategory] = useState("General")
-  const [todoSubCategory, setTodoSubCategory] = useState("")
+  const [entryLocation, setEntryLocation] = useState("")
+  const [entryCategory, setEntryCategory] = useState("General")
+  const [entrySubCategory, setEntrySubCategory] = useState("")
   const [combinedErrorMsg, setCombinedErrorMsg] = useState<string | null>(null)
   const [isPendingCombined, setIsPendingCombined] = useState(false)
+  const [newTodoText, setNewTodoText] = useState("")
 
   const [chooseDate, setChooseDate] = useState(activeDate)
 
@@ -88,129 +98,134 @@ export function useDailyPage() {
 
   const handleAddDailyEntry = async (
     e: React.FormEvent,
-    overrideData?: { title?: string; link?: string; extraRows?: Array<{ id?: string; title: string; link: string }> }
+    overrideData?: {
+      title?: string
+      link?: string
+      location?: string
+      extraRows?: ExtraDailyFlowRow[]
+    }
   ): Promise<boolean> => {
     e.preventDefault()
     setCombinedErrorMsg(null)
     const mainTitle = (overrideData?.title ?? entryTitle).trim()
-    const mainLink = (overrideData?.link ?? entryLink).trim()
+    const mainLink = entryType === "online" ? (overrideData?.link ?? entryLink).trim() : ""
+    const mainLocation = entryType === "offline" ? (overrideData?.location ?? entryLocation).trim() : ""
     if (!mainTitle) return false
 
     setIsPendingCombined(true)
     try {
       const promises: Promise<unknown>[] = []
 
-      let addedPrioritiesCount = 0
-
-      const addEntry = (title: string, link: string, orderIdx?: number) => {
-        if (targetTimetable) {
-          if (timetableStartTime >= timetableEndTime) {
-            throw new Error("End time must be after start time.")
-          }
-
-          if (timetableScheduleType === "fixed") {
-            promises.push(
-              createBlockMutation.mutateAsync({
-                dayOfWeek: -1,
-                startTime: timetableStartTime,
-                endTime: timetableEndTime,
-                title: title,
-                category: timetableCategory,
-                subCategory: timetableSubCategory || null,
-                color: categories.find((c) => c.name === timetableCategory)?.color || "blue",
-                date: undefined,
-                isTodo: timetableIsTodo,
-                link: link || undefined,
-              })
-            )
-          } else if (timetableScheduleType === "weekly") {
-            const daysToCreate = timetableDaysOfWeek.length > 0 ? timetableDaysOfWeek : [timetableDayOfWeek]
-            if (daysToCreate.length === 0) {
-              throw new Error("Pilih minimal 1 hari untuk jadwal mingguan.")
-            }
-            for (const day of daysToCreate) {
-              promises.push(
-                createBlockMutation.mutateAsync({
-                  dayOfWeek: day,
-                  startTime: timetableStartTime,
-                  endTime: timetableEndTime,
-                  title: title,
-                  category: timetableCategory,
-                  subCategory: timetableSubCategory || null,
-                  color: categories.find((c) => c.name === timetableCategory)?.color || "blue",
-                  date: undefined,
-                  isTodo: timetableIsTodo,
-                  link: link || undefined,
-                })
-              )
-            }
-          } else {
-            const targetDayOfWeek = parseISO(chooseDate).getDay()
-            const targetDate = chooseDate
-
-            promises.push(
-              createBlockMutation.mutateAsync({
-                dayOfWeek: targetDayOfWeek,
-                startTime: timetableStartTime,
-                endTime: timetableEndTime,
-                title: title,
-                category: timetableCategory,
-                subCategory: timetableSubCategory || null,
-                color: categories.find((c) => c.name === timetableCategory)?.color || "blue",
-                date: targetDate,
-                isTodo: timetableIsTodo,
-                link: link || undefined,
-              })
-            )
-          }
-        }
-
-        if (targetTodo) {
-          promises.push(
-            createTodoMutation.mutateAsync({
-              date: chooseDate,
-              text: title,
-              link: link || undefined,
-              category: todoCategory,
-              subCategory: todoSubCategory || null,
-            })
-          )
-        }
-
-        if (targetPriority) {
-          if (chooseDate === activeDate && (listPriorities.length + addedPrioritiesCount) >= 5) {
-            throw new Error("You can only have a maximum of 5 priorities per day.")
-          }
-          const finalOrderIdx = orderIdx !== undefined
-            ? orderIdx
-            : (chooseDate === activeDate ? listPriorities.length + addedPrioritiesCount : undefined)
-          addedPrioritiesCount++
-          promises.push(
-            createPriorityMutation.mutateAsync({
-              date: chooseDate,
-              text: title,
-              orderIndex: finalOrderIdx,
-              link: link || undefined,
-              category: priorityCategory,
-              subCategory: prioritySubCategory || null,
-            })
-          )
-        }
+      interface FlowEntryPayload {
+        date: string
+        startTime: string
+        endTime: string
+        title: string
+        link: string
+        location: string
+        category: string
+        subCategory: string
+        scheduleType: "custom" | "weekly" | "fixed"
+        isTodo: boolean
+        daysOfWeek: number[]
       }
 
-      if (!targetTimetable && !targetTodo && !targetPriority) {
-        throw new Error("Please select at least one destination (Timetable, Task, or Priority).")
+      const addEntry = (item: FlowEntryPayload) => {
+        if (item.startTime >= item.endTime) {
+          throw new Error("End time must be after start time.")
+        }
+
+        const blockColor = categories.find((c) => c.name === item.category)?.color || "blue"
+
+        if (item.scheduleType === "fixed") {
+          promises.push(
+            createBlockMutation.mutateAsync({
+              dayOfWeek: -1,
+              startTime: item.startTime,
+              endTime: item.endTime,
+              title: item.title,
+              category: item.category,
+              subCategory: item.subCategory || null,
+              color: blockColor,
+              date: undefined,
+              isTodo: item.isTodo,
+              link: item.link || undefined,
+              location: item.location || null,
+            })
+          )
+        } else if (item.scheduleType === "weekly") {
+          if (item.daysOfWeek.length === 0) {
+            throw new Error("Pilih minimal 1 hari untuk jadwal mingguan.")
+          }
+          for (const day of item.daysOfWeek) {
+            promises.push(
+              createBlockMutation.mutateAsync({
+                dayOfWeek: day,
+                startTime: item.startTime,
+                endTime: item.endTime,
+                title: item.title,
+                category: item.category,
+                subCategory: item.subCategory || null,
+                color: blockColor,
+                date: undefined,
+                isTodo: item.isTodo,
+                link: item.link || undefined,
+                location: item.location || null,
+              })
+            )
+          }
+        } else {
+          const targetDayOfWeek = parseISO(item.date).getDay()
+          promises.push(
+            createBlockMutation.mutateAsync({
+              dayOfWeek: targetDayOfWeek,
+              startTime: item.startTime,
+              endTime: item.endTime,
+              title: item.title,
+              category: item.category,
+              subCategory: item.subCategory || null,
+              color: blockColor,
+              date: item.date,
+              isTodo: item.isTodo,
+              link: item.link || undefined,
+              location: item.location || null,
+            })
+          )
+        }
       }
 
       // 1. Add primary entry
-      addEntry(mainTitle, mainLink)
+      addEntry({
+        date: chooseDate,
+        startTime: timetableStartTime,
+        endTime: timetableEndTime,
+        title: mainTitle,
+        link: mainLink,
+        location: mainLocation,
+        category: entryCategory,
+        subCategory: entrySubCategory,
+        scheduleType: timetableScheduleType,
+        isTodo: timetableIsTodo,
+        daysOfWeek: timetableDaysOfWeek.length > 0 ? timetableDaysOfWeek : [timetableDayOfWeek],
+      })
 
-      // 2. Add extra rows if provided
+      // 2. Add extra rows if provided (with their own full configuration)
       if (overrideData?.extraRows && overrideData.extraRows.length > 0) {
-        overrideData.extraRows.forEach((row, i) => {
+        overrideData.extraRows.forEach((row) => {
           if (row.title.trim()) {
-            const idx = chooseDate === activeDate ? listPriorities.length + 1 + i : undefined
-            addEntry(row.title.trim(), row.link.trim(), idx)
+            addEntry({
+              date: row.date || chooseDate,
+              startTime: row.startTime,
+              endTime: row.endTime,
+              title: row.title.trim(),
+              link: row.entryType === "online" ? row.link.trim() : "",
+              location: row.entryType === "offline" ? row.location.trim() : "",
+              category: row.category || "General",
+              subCategory: row.subCategory || "",
+              scheduleType: row.scheduleType,
+              isTodo: row.isTodo,
+              daysOfWeek: row.daysOfWeek,
+            })
           }
         })
       }
@@ -218,60 +233,16 @@ export function useDailyPage() {
       await Promise.all(promises)
       setEntryTitle("")
       setEntryLink("")
-      setTimetableSubCategory("")
-      setPrioritySubCategory("")
-      // Uncheck all destinations to reset cleanly
-      setTargetTimetable(false)
-      setTargetTodo(false)
-      setTargetPriority(false)
+      setEntryLocation("")
+      setEntrySubCategory("")
       setChooseDate(activeDate)
-      showSuccessToast("Daily Flow item added")
+      showSuccessToast("Timetable schedule added")
       return true
     } catch (err) {
       setCombinedErrorMsg(err instanceof Error ? err.message : "Failed to add entry")
       return false
     } finally {
       setIsPendingCombined(false)
-    }
-  }
-
-  // ==========================================
-  // Priorities State & Handlers
-  // ==========================================
-  const { data: listPriorities = [], isLoading: prioritiesLoading, isError: prioritiesError } = usePrioritiesQuery(activeDate)
-  const createPriorityMutation = useCreatePriorityMutation()
-  const togglePriorityMutation = useTogglePriorityMutation(activeDate)
-  const deletePriorityMutation = useDeletePriorityMutation()
-  const pendingPriorityIds = usePendingPriorityIds()
-
-  const handleTogglePriority = (id: string, completed: boolean): void => {
-    if (pendingPriorityIds.includes(id)) return
-    togglePriorityMutation.mutate({ id, completed: !completed })
-  }
-
-  const updatePriorityMutation = useUpdatePriorityMutation(activeDate)
-
-  const handleUpdatePriority = async (id: string, text: string, link: string, category?: string, subCategory?: string | null, date?: string): Promise<void> => {
-    try {
-      await updatePriorityMutation.mutateAsync({ id, text, link: link || undefined, category, subCategory, date })
-      showSuccessToast("Priority updated")
-    } catch (err) {
-      const errMsg = err instanceof Error ? err.message : "Failed to update priority."
-      await showError("Error", errMsg)
-    }
-  }
-
-  const handleDeletePriority = async (id: string): Promise<void> => {
-    const isConfirmed = await confirmDestructive(
-      "Delete Priority",
-      "Are you sure you want to delete this priority?"
-    )
-    if (!isConfirmed) return
-    try {
-      await deletePriorityMutation.mutateAsync(id)
-      showSuccessToast("Priority deleted")
-    } catch {
-      await showError("Error", "Failed to delete priority.")
     }
   }
 
@@ -284,6 +255,23 @@ export function useDailyPage() {
   const deleteTodoMutation = useDeleteDailyTodoMutation(activeDate)
   const pendingTodoIds = usePendingDailyTodoIds()
 
+  const handleAddTodo = async (e: React.FormEvent): Promise<void> => {
+    e.preventDefault()
+    const trimmed = newTodoText.trim()
+    if (!trimmed) return
+
+    try {
+      await createTodoMutation.mutateAsync({
+        date: activeDate,
+        text: trimmed,
+      })
+      setNewTodoText("")
+      showSuccessToast("To-do added")
+    } catch {
+      await showError("Error", "Failed to add to-do.")
+    }
+  }
+
   const handleToggleTodo = (id: string, completed: boolean): void => {
     if (pendingTodoIds.includes(id)) return
     toggleTodoMutation.mutate({ id, completed: !completed })
@@ -291,21 +279,9 @@ export function useDailyPage() {
 
   const updateTodoMutation = useUpdateDailyTodoMutation(activeDate)
 
-  const handleUpdateTodo = async (
-    id: string,
-    text: string,
-    link: string,
-    category?: string,
-    subCategory?: string | null
-  ): Promise<void> => {
+  const handleUpdateTodo = async (id: string, text: string): Promise<void> => {
     try {
-      await updateTodoMutation.mutateAsync({
-        id,
-        text,
-        link: link || undefined,
-        category: category || "General",
-        subCategory: subCategory !== undefined ? subCategory : undefined,
-      })
+      await updateTodoMutation.mutateAsync({ id, text })
       showSuccessToast("Todo updated")
     } catch {
       await showError("Error", "Failed to update todo.")
@@ -323,36 +299,6 @@ export function useDailyPage() {
       showSuccessToast("Todo deleted")
     } catch {
       await showError("Error", "Failed to delete todo.")
-    }
-  }
-
-  const [promotingTodoIds, setPromotingTodoIds] = useState<string[]>([])
-
-  const handlePromoteTodoToPriority = async (todo: DailyTodo): Promise<void> => {
-    if (promotingTodoIds.includes(todo.id)) return
-
-    if (listPriorities.length >= 5) {
-      await showError("Priority Limit Reached", "Only 5 top priorities are allowed per day. Please complete or delete an existing priority first.")
-      return
-    }
-
-    setPromotingTodoIds((prev) => [...prev, todo.id])
-    try {
-      await createPriorityMutation.mutateAsync({
-        date: activeDate,
-        text: todo.text,
-        link: todo.link || undefined,
-        category: todo.category || "General",
-        subCategory: todo.subCategory || null,
-      })
-      await deleteTodoMutation.mutateAsync(todo.id)
-      showSuccessToast("Moved task to Top 5 Priorities")
-    } catch (err) {
-      logger.error(err)
-      const errorMsg = err instanceof Error ? err.message : "Failed to move task to priorities."
-      await showError("Error", errorMsg)
-    } finally {
-      setPromotingTodoIds((prev) => prev.filter((id) => id !== todo.id))
     }
   }
 
@@ -399,10 +345,6 @@ export function useDailyPage() {
   const [timetableEndTime, _setTimetableEndTime] = useState("09:00")
   const [timetableDuration, _setTimetableDuration] = useState("60")
   const [timetableIsTodo, setTimetableIsTodo] = useState(false)
-  const [timetableCategory, setTimetableCategory] = useState("General")
-  const [timetableSubCategory, setTimetableSubCategory] = useState("")
-  const [priorityCategory, setPriorityCategory] = useState("General")
-  const [prioritySubCategory, setPrioritySubCategory] = useState("")
   const [timetableScheduleType, setTimetableScheduleType] = useState<"custom" | "weekly" | "fixed">("custom")
   const [prevActiveDate, setPrevActiveDate] = useState(activeDate)
   const [timetableDayOfWeek, setTimetableDayOfWeek] = useState(() => parseISO(activeDate).getDay())
@@ -449,12 +391,42 @@ export function useDailyPage() {
     }
   }
 
+  const realTodayDate = useWorkspaceStore((state) => state.realTodayDate)
+  const [currentTimeStr, setCurrentTimeStr] = useState(() => {
+    const d = new Date()
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
+  })
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const d = new Date()
+      setCurrentTimeStr(
+        `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
+      )
+    }, 60000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const isViewingToday = activeDate === realTodayDate
+
   const activeDayBlocks = useMemo(() => {
     const activeDayOfWeek = baseDate.getDay()
     return timetableList
-      .filter((block) => block.dayOfWeek === -1 || block.date === activeDate || (block.dayOfWeek === activeDayOfWeek && !block.date))
-      .sort((a, b) => a.startTime.localeCompare(b.startTime))
-  }, [timetableList, activeDate, baseDate])
+      .filter(
+        (block) =>
+          block.dayOfWeek === -1 ||
+          block.date === activeDate ||
+          (block.dayOfWeek === activeDayOfWeek && !block.date)
+      )
+      .sort((a, b) => {
+        if (isViewingToday) {
+          const aPassed = a.endTime <= currentTimeStr
+          const bPassed = b.endTime <= currentTimeStr
+          if (aPassed !== bPassed) return aPassed ? 1 : -1
+        }
+        return a.startTime.localeCompare(b.startTime)
+      })
+  }, [timetableList, activeDate, baseDate, isViewingToday, currentTimeStr])
 
   const updateBlockMutation = useUpdateTimetableBlockMutation()
 
@@ -470,6 +442,7 @@ export function useDailyPage() {
     date?: string | null
     isTodo?: boolean
     link?: string
+    location?: string | null
   }): Promise<void> => {
     try {
       await updateBlockMutation.mutateAsync(body)
@@ -660,18 +633,16 @@ export function useDailyPage() {
     // Unified Entry states
     entryTitle,
     setEntryTitle,
+    entryType,
+    setEntryType,
     entryLink,
     setEntryLink,
-    targetTimetable,
-    setTargetTimetable,
-    targetTodo,
-    setTargetTodo,
-    targetPriority,
-    setTargetPriority,
-    todoCategory,
-    setTodoCategory,
-    todoSubCategory,
-    setTodoSubCategory,
+    entryLocation,
+    setEntryLocation,
+    entryCategory,
+    setEntryCategory,
+    entrySubCategory,
+    setEntrySubCategory,
     chooseDate,
     setChooseDate,
     combinedErrorMsg,
@@ -679,27 +650,18 @@ export function useDailyPage() {
     isPendingCombined,
     handleAddDailyEntry,
 
-    // Priorities
-    listPriorities,
-    prioritiesLoading,
-    prioritiesError,
-    handleTogglePriority,
-    handleDeletePriority,
-    handleUpdatePriority,
-    priorityCreatePending: createPriorityMutation.isPending,
-    pendingPriorityIds,
-
     // Todos
     todos,
     todosLoading,
     todosError,
+    newTodoText,
+    setNewTodoText,
+    handleAddTodo,
     handleToggleTodo,
     handleDeleteTodo,
     handleUpdateTodo,
     todoCreatePending: createTodoMutation.isPending,
     pendingTodoIds,
-    promotingTodoIds,
-    handlePromoteTodoToPriority,
 
     // Timetable
     timetableList,
@@ -715,14 +677,6 @@ export function useDailyPage() {
     setTimetableDuration,
     timetableIsTodo,
     setTimetableIsTodo,
-    timetableCategory,
-    setTimetableCategory,
-    timetableSubCategory,
-    setTimetableSubCategory,
-    priorityCategory,
-    setPriorityCategory,
-    prioritySubCategory,
-    setPrioritySubCategory,
     timetableScheduleType,
     setTimetableScheduleType,
     timetableDayOfWeek,
@@ -732,6 +686,8 @@ export function useDailyPage() {
     handleDeleteTimetableBlock,
     handleUpdateTimetableBlock,
     activeDayBlocks,
+    isViewingToday,
+    currentTimeStr,
     timetableCreatePending: createBlockMutation.isPending,
 
     // Reflections
