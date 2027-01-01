@@ -119,19 +119,21 @@ export function HabitGridRow({
 
           <div className="flex items-center gap-0.5 opacity-100 sm:[@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100 shrink-0">
             <IconActionButton
-              icon={Edit2}
               onClick={() => onOpenEdit(habit)}
               ariaLabel={`Edit ${habit.name}`}
               variant="primary"
               className="p-1 sm:p-1.5"
-            />
+            >
+              <Edit2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            </IconActionButton>
             <IconActionButton
-              icon={Trash2}
               onClick={() => onDeleteHabit(habit.id)}
               ariaLabel={`Delete ${habit.name}`}
               variant="destructive"
               className="p-1 sm:p-1.5"
-            />
+            >
+              <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            </IconActionButton>
           </div>
         </div>
       </td>

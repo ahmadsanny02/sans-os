@@ -108,18 +108,20 @@ export function FormulaCard({
 
               <div className="flex items-center gap-1.5 opacity-100 sm:[@media(hover:hover)]:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                 <IconActionButton
-                  icon={Edit2}
                   onClick={startEdit}
                   ariaLabel={`Edit ${formula.name}`}
                   title="Edit formula"
-                />
+                >
+                  <Edit2 className="h-3.5 w-3.5" />
+                </IconActionButton>
                 <IconActionButton
-                  icon={Trash2}
                   onClick={() => onDelete(formula.id)}
                   ariaLabel={`Delete ${formula.name}`}
                   title="Delete formula"
                   variant="destructive"
-                />
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </IconActionButton>
               </div>
             </div>
 

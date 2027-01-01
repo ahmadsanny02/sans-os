@@ -98,9 +98,8 @@ export function ProjectTaskItem({
           <CheckToggleButton
             checked={task.completed}
             disabled={isPendingTaskToggle}
-            onToggle={() => onToggleTask(task.id, task.completed)}
+            onClick={() => onToggleTask(task.id, task.completed)}
             ariaLabel="Toggle task completed"
-            size="sm"
             className="rounded-xl"
           />
 

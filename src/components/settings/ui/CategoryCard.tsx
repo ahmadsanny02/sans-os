@@ -257,19 +257,21 @@ export function CategoryCard({
 
         <div className="flex items-center gap-1">
           <IconActionButton
-            icon={Edit2}
             onClick={() => onEdit(category)}
             ariaLabel={`Edit ${category.name}`}
             title="Edit category"
-          />
+          >
+            <Edit2 className="h-3.5 w-3.5" />
+          </IconActionButton>
           {!category.isSystemDefault && (
             <IconActionButton
-              icon={Trash2}
               onClick={() => onDelete(category.id, category.name)}
               ariaLabel={`Delete ${category.name}`}
               title="Delete category"
               variant="destructive"
-            />
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </IconActionButton>
           )}
         </div>
       </div>

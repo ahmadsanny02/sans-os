@@ -85,9 +85,8 @@ export function SubjectTasksTab({
                 <div className="flex items-start gap-3 min-w-0 flex-1">
                   <CheckToggleButton
                     checked={task.completed}
-                    onToggle={() => onToggleTask(task.id, task.completed)}
+                    onClick={() => onToggleTask(task.id, task.completed)}
                     ariaLabel="Toggle task completion"
-                    size="sm"
                     className="mt-0.5 rounded-lg"
                   />
 
@@ -122,18 +121,20 @@ export function SubjectTasksTab({
 
                 <div className="flex items-center gap-1.5 opacity-100 sm:[@media(hover:hover)]:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                   <IconActionButton
-                    icon={Edit2}
                     onClick={() => onOpenEditTask(task)}
                     ariaLabel={`Edit ${task.title}`}
                     title="Edit Task"
-                  />
+                  >
+                    <Edit2 className="h-3.5 w-3.5" />
+                  </IconActionButton>
                   <IconActionButton
-                    icon={Trash2}
                     onClick={() => onDeleteTask(task.id)}
                     ariaLabel="Delete task"
                     title="Delete Task"
                     variant="destructive"
-                  />
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </IconActionButton>
                 </div>
               </div>
             )

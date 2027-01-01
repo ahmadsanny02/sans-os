@@ -50,18 +50,18 @@ export const VocabCard = React.memo(function VocabCard({
           <div className="flex items-center gap-2">
             <CheckToggleButton
               checked={vocab.memorized}
-              onToggle={() => onToggleMemorized(vocab.id, vocab.memorized)}
+              onClick={() => onToggleMemorized(vocab.id, vocab.memorized)}
               ariaLabel="Toggle word memorized"
-              size="md"
-              className="rounded-xl"
+              className="h-6 w-6 rounded-xl"
             />
             <IconActionButton
-              icon={Trash2}
               onClick={() => onDeleteVocabulary(vocab.id, vocab.word)}
               ariaLabel={`Delete word ${vocab.word}`}
               variant="destructive"
               className="opacity-100 sm:[@media(hover:hover)]:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
-            />
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </IconActionButton>
           </div>
         </div>
 

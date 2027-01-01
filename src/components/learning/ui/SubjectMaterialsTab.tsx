@@ -144,18 +144,20 @@ export function SubjectMaterialsTab({
 
               <div className="flex items-center gap-1.5 opacity-100 sm:[@media(hover:hover)]:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                 <IconActionButton
-                  icon={Edit2}
                   onClick={() => onOpenEditMaterial(mat)}
                   ariaLabel={`Edit ${mat.title}`}
                   title="Edit Material"
-                />
+                >
+                  <Edit2 className="h-3.5 w-3.5" />
+                </IconActionButton>
                 <IconActionButton
-                  icon={Trash2}
                   onClick={() => onDeleteMaterial(mat.id)}
                   ariaLabel="Delete material"
                   title="Delete Material"
                   variant="destructive"
-                />
+                >
+                  <Trash2 className="h-4 w-4" />
+                </IconActionButton>
               </div>
             </div>
           ))}

@@ -61,29 +61,32 @@ export function ReadingBookCard({
 
           <div className="flex items-center gap-1.5 opacity-100 sm:[@media(hover:hover)]:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
             <IconActionButton
-              icon={History}
               onClick={() => onOpenProgress(book)}
               ariaLabel={`Progress history for ${book.title}`}
               title="View Progress History & Log"
               variant="primary"
               className="p-1"
-            />
+            >
+              <History className="h-3.5 w-3.5" />
+            </IconActionButton>
             <IconActionButton
-              icon={Edit2}
               onClick={() => onOpenEdit(book)}
               ariaLabel={`Edit ${book.title}`}
               title="Edit Book Details"
               className="p-1"
-            />
+            >
+              <Edit2 className="h-3.5 w-3.5" />
+            </IconActionButton>
             <IconActionButton
-              icon={Trash2}
               onClick={() => onDelete(book.id, book.title)}
               disabled={isPendingDelete}
               ariaLabel={`Delete ${book.title}`}
               title="Delete Book"
               variant="destructive"
               className="p-1"
-            />
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </IconActionButton>
           </div>
         </div>
 
